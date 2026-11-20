@@ -1,4 +1,5 @@
-"""Run the vendored YOLOv8 predictor and write box_coords_yolov8_<size>.json.
+"""Run the vendored YOLOv8 predictor and write
+box_coords/box_coords_yolov8_<size>.json.
 
 For every source model (seed 42) the file contains::
 
@@ -144,6 +145,7 @@ def write_size_box_file(size, seed=42, smoke=False, force=False,
     """
     size = str(size).lower()
     output = Path(C.box_file(size, smoke=smoke))
+    output.parent.mkdir(parents=True, exist_ok=True)
     if output.exists() and not force:
         with open(output, 'r', encoding='utf-8') as f:
             data = json.load(f)

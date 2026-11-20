@@ -3,11 +3,13 @@
 Full run (default):
     configured SIZES (default n,s) x 3 seeds (42,0,100) x 3 sources
     (OTU,OVATUS,USOVA) -> 18 trained models for n,s; each evaluated on all 3
-    test domains.  seed=42 runs also write box_coords_yolov8_<size>.json.
+    test domains.  seed=42 runs also write
+    box_coords/box_coords_yolov8_<size>.json.
 
 Smoke run (all sources, 1 epoch, first configured size, seed 42):
     python -m yolo.main --smoke
-    -> logs_results/results_yolo_smoke.json and box_coords_yolov8_n_smoke.json
+    -> logs_results/results_yolo_smoke.json and
+       box_coords/box_coords_yolov8_n_smoke.json
 
 Examples:
     python -m yolo.main --smoke

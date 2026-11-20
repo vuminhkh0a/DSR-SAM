@@ -15,7 +15,7 @@
 {\scriptsize
 \setlength{\tabcolsep}{2pt}
 \begin{longtable}{lccccc rrrrr}
-\caption{DSR-SAM2 ablation study with manual (ground-truth) box prompts from \texttt{box\_coords.json} (CBA $n=8$, gate width $C=768$). Values are mean $\pm$ sample std over seeds 42, 0, 100. $\checkmark$/$\times$ denote enabled/disabled switches; the gate is inactive when CKA fusion is disabled. Best mean per metric per source$\rightarrow$target panel is \textbf{bold} (HD95: lower is better).}
+\caption{DSR-SAM2 ablation study with manual (ground-truth) box prompts from \texttt{box\_coords.json} (CBA $n=8$, gate width $C=768$). Values are mean $\pm$ sample std over seeds 42, 0, 100. Panels where source $=$ target are \textit{in-domain}; the others are out-of-domain. $\checkmark$/$\times$ denote enabled/disabled switches; the gate is inactive when CKA fusion is disabled. Best mean per metric per panel is \textbf{bold} (HD95: lower is better).}
 \label{tab:ablation_dsr_sam2_manual}\\
 \toprule
 & \multicolumn{5}{c}{Configuration} & \multicolumn{5}{c}{Metrics} \\
@@ -30,6 +30,19 @@ Variant & CNN & CBA & Gate & CKA & $L_{\mathrm{CKA}}$ & Dice & IoU & Prec. & Rec
 \endfoot
 \bottomrule
 \endlastfoot
+\midrule
+\multicolumn{11}{l}{\textit{Source: OTU $\rightarrow$ Target: OTU (in-domain)}} \\
+\midrule
+Full & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & 93.06 $\pm$ 0.10 & 87.59 $\pm$ 0.16 & 93.24 $\pm$ 0.36 & 93.48 $\pm$ 0.26 & 8.26 $\pm$ 0.46 \\
+No $L_{\mathrm{CKA}}$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\times$ & 93.18 $\pm$ 0.27 & 87.77 $\pm$ 0.28 & \textbf{94.27 $\pm$ 0.50} & 92.70 $\pm$ 0.77 & 8.21 $\pm$ 0.38 \\
+No gate & $\checkmark$ & $\checkmark$ & $\times$ & $\checkmark$ & $\checkmark$ & 93.32 $\pm$ 0.07 & 87.96 $\pm$ 0.10 & 92.96 $\pm$ 0.91 & \textbf{94.24 $\pm$ 0.97} & 8.01 $\pm$ 0.27 \\
+No $L_{\mathrm{CKA}}$, no gate & $\checkmark$ & $\checkmark$ & $\times$ & $\checkmark$ & $\times$ & 93.15 $\pm$ 0.42 & 87.77 $\pm$ 0.56 & 93.89 $\pm$ 1.24 & 93.09 $\pm$ 1.64 & 8.10 $\pm$ 0.82 \\
+No CKA fusion & $\checkmark$ & $\checkmark$ & $\times$ & $\times$ & $\checkmark$ & \textbf{93.42 $\pm$ 0.04} & \textbf{88.15 $\pm$ 0.07} & 93.66 $\pm$ 0.30 & 93.70 $\pm$ 0.33 & \textbf{7.80 $\pm$ 0.14} \\
+No $L_{\mathrm{CKA}}$, no CKA fusion & $\checkmark$ & $\checkmark$ & $\times$ & $\times$ & $\times$ & 93.03 $\pm$ 0.10 & 87.52 $\pm$ 0.11 & 94.07 $\pm$ 0.51 & 92.65 $\pm$ 0.53 & 8.40 $\pm$ 0.44 \\
+No CBA & $\checkmark$ & $\times$ & $\times$ & $\times$ & $\times$ & 93.36 $\pm$ 0.31 & 87.99 $\pm$ 0.49 & 93.39 $\pm$ 0.37 & 93.80 $\pm$ 0.26 & 8.05 $\pm$ 0.49 \\
+No CNN & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ & 93.24 $\pm$ 0.10 & 87.83 $\pm$ 0.14 & 93.35 $\pm$ 1.09 & 93.69 $\pm$ 1.23 & 7.95 $\pm$ 0.48 \\
+\addlinespace[4pt]
+\midrule
 \multicolumn{11}{l}{\textit{Source: OTU $\rightarrow$ Target: OVATUS}} \\
 \midrule
 Full & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & 94.84 $\pm$ 0.30 & 90.29 $\pm$ 0.52 & 96.58 $\pm$ 0.52 & 93.34 $\pm$ 0.83 & 10.30 $\pm$ 0.68 \\
@@ -41,6 +54,7 @@ No $L_{\mathrm{CKA}}$, no CKA fusion & $\checkmark$ & $\checkmark$ & $\times$ & 
 No CBA & $\checkmark$ & $\times$ & $\times$ & $\times$ & $\times$ & 94.95 $\pm$ 0.21 & 90.49 $\pm$ 0.40 & 96.72 $\pm$ 0.59 & 93.40 $\pm$ 0.90 & 10.34 $\pm$ 1.18 \\
 No CNN & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ & 94.86 $\pm$ 0.17 & 90.36 $\pm$ 0.25 & 96.33 $\pm$ 0.52 & 93.63 $\pm$ 0.56 & 10.49 $\pm$ 0.30 \\
 \addlinespace[4pt]
+\midrule
 \multicolumn{11}{l}{\textit{Source: OTU $\rightarrow$ Target: USOVA}} \\
 \midrule
 Full & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & \textbf{84.53 $\pm$ 0.71} & \textbf{74.61 $\pm$ 1.11} & 85.10 $\pm$ 1.41 & \textbf{85.87 $\pm$ 2.79} & \textbf{29.09 $\pm$ 0.11} \\
@@ -52,6 +66,19 @@ No $L_{\mathrm{CKA}}$, no CKA fusion & $\checkmark$ & $\checkmark$ & $\times$ & 
 No CBA & $\checkmark$ & $\times$ & $\times$ & $\times$ & $\times$ & 84.03 $\pm$ 0.35 & 73.82 $\pm$ 0.41 & 85.60 $\pm$ 2.84 & 84.87 $\pm$ 2.12 & 30.90 $\pm$ 0.09 \\
 No CNN & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ & 84.09 $\pm$ 0.84 & 73.90 $\pm$ 1.35 & 85.16 $\pm$ 1.40 & 84.67 $\pm$ 3.01 & 29.45 $\pm$ 2.74 \\
 \addlinespace[4pt]
+\midrule
+\multicolumn{11}{l}{\textit{Source: OVATUS $\rightarrow$ Target: OVATUS (in-domain)}} \\
+\midrule
+Full & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & 96.50 $\pm$ 0.04 & 93.30 $\pm$ 0.07 & 96.65 $\pm$ 0.46 & 96.45 $\pm$ 0.52 & 6.20 $\pm$ 0.23 \\
+No $L_{\mathrm{CKA}}$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\times$ & 96.58 $\pm$ 0.07 & 93.45 $\pm$ 0.13 & 96.53 $\pm$ 0.43 & 96.74 $\pm$ 0.37 & 6.20 $\pm$ 0.32 \\
+No gate & $\checkmark$ & $\checkmark$ & $\times$ & $\checkmark$ & $\checkmark$ & 96.56 $\pm$ 0.07 & 93.41 $\pm$ 0.13 & \textbf{96.84 $\pm$ 0.39} & 96.39 $\pm$ 0.52 & 6.43 $\pm$ 0.76 \\
+No $L_{\mathrm{CKA}}$, no gate & $\checkmark$ & $\checkmark$ & $\times$ & $\checkmark$ & $\times$ & \textbf{96.62 $\pm$ 0.03} & \textbf{93.51 $\pm$ 0.06} & 96.69 $\pm$ 0.44 & 96.64 $\pm$ 0.48 & 6.28 $\pm$ 0.36 \\
+No CKA fusion & $\checkmark$ & $\checkmark$ & $\times$ & $\times$ & $\checkmark$ & 96.58 $\pm$ 0.11 & 93.43 $\pm$ 0.21 & 96.55 $\pm$ 0.42 & 96.69 $\pm$ 0.22 & 5.95 $\pm$ 0.26 \\
+No $L_{\mathrm{CKA}}$, no CKA fusion & $\checkmark$ & $\checkmark$ & $\times$ & $\times$ & $\times$ & 96.60 $\pm$ 0.07 & 93.47 $\pm$ 0.13 & 96.21 $\pm$ 0.26 & \textbf{97.07 $\pm$ 0.14} & \textbf{5.89 $\pm$ 0.28} \\
+No CBA & $\checkmark$ & $\times$ & $\times$ & $\times$ & $\times$ & 96.55 $\pm$ 0.04 & 93.39 $\pm$ 0.09 & 96.50 $\pm$ 0.48 & 96.69 $\pm$ 0.39 & 6.51 $\pm$ 0.74 \\
+No CNN & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ & 96.51 $\pm$ 0.08 & 93.32 $\pm$ 0.13 & 96.27 $\pm$ 0.63 & 96.84 $\pm$ 0.76 & 6.30 $\pm$ 0.51 \\
+\addlinespace[4pt]
+\midrule
 \multicolumn{11}{l}{\textit{Source: OVATUS $\rightarrow$ Target: OTU}} \\
 \midrule
 Full & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & 90.26 $\pm$ 0.28 & 83.49 $\pm$ 0.27 & \textbf{91.14 $\pm$ 1.26} & 90.60 $\pm$ 1.36 & 12.11 $\pm$ 1.15 \\
@@ -63,6 +90,7 @@ No $L_{\mathrm{CKA}}$, no CKA fusion & $\checkmark$ & $\checkmark$ & $\times$ & 
 No CBA & $\checkmark$ & $\times$ & $\times$ & $\times$ & $\times$ & \textbf{91.09 $\pm$ 0.21} & \textbf{84.55 $\pm$ 0.21} & 89.76 $\pm$ 0.61 & \textbf{93.28 $\pm$ 1.09} & 13.06 $\pm$ 0.49 \\
 No CNN & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ & 90.26 $\pm$ 0.34 & 83.61 $\pm$ 0.40 & 89.15 $\pm$ 1.74 & 92.70 $\pm$ 1.61 & 13.25 $\pm$ 2.51 \\
 \addlinespace[4pt]
+\midrule
 \multicolumn{11}{l}{\textit{Source: OVATUS $\rightarrow$ Target: USOVA}} \\
 \midrule
 Full & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & 80.08 $\pm$ 2.39 & 68.40 $\pm$ 3.45 & 86.69 $\pm$ 2.15 & 76.42 $\pm$ 5.70 & 34.61 $\pm$ 1.91 \\
@@ -74,6 +102,19 @@ No $L_{\mathrm{CKA}}$, no CKA fusion & $\checkmark$ & $\checkmark$ & $\times$ & 
 No CBA & $\checkmark$ & $\times$ & $\times$ & $\times$ & $\times$ & 79.63 $\pm$ 0.87 & 67.69 $\pm$ 1.06 & \textbf{88.07 $\pm$ 1.55} & 74.37 $\pm$ 2.26 & 39.36 $\pm$ 1.48 \\
 No CNN & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ & \textbf{81.68 $\pm$ 1.62} & \textbf{70.71 $\pm$ 2.12} & 85.87 $\pm$ 1.88 & \textbf{79.39 $\pm$ 4.34} & 35.09 $\pm$ 1.23 \\
 \addlinespace[4pt]
+\midrule
+\multicolumn{11}{l}{\textit{Source: USOVA $\rightarrow$ Target: USOVA (in-domain)}} \\
+\midrule
+Full & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & 87.04 $\pm$ 1.11 & 78.16 $\pm$ 1.79 & 81.43 $\pm$ 2.06 & \textbf{94.63 $\pm$ 1.50} & 26.72 $\pm$ 2.43 \\
+No $L_{\mathrm{CKA}}$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\times$ & 88.61 $\pm$ 0.95 & \textbf{80.68 $\pm$ 1.33} & \textbf{86.54 $\pm$ 1.05} & 91.90 $\pm$ 2.03 & \textbf{23.40 $\pm$ 1.30} \\
+No gate & $\checkmark$ & $\checkmark$ & $\times$ & $\checkmark$ & $\checkmark$ & 87.20 $\pm$ 1.13 & 78.33 $\pm$ 1.70 & 83.49 $\pm$ 2.39 & 92.12 $\pm$ 0.69 & 25.52 $\pm$ 2.82 \\
+No $L_{\mathrm{CKA}}$, no gate & $\checkmark$ & $\checkmark$ & $\times$ & $\checkmark$ & $\times$ & 87.14 $\pm$ 1.66 & 78.45 $\pm$ 2.34 & 84.75 $\pm$ 0.36 & 91.00 $\pm$ 2.79 & 26.56 $\pm$ 2.71 \\
+No CKA fusion & $\checkmark$ & $\checkmark$ & $\times$ & $\times$ & $\checkmark$ & 87.20 $\pm$ 1.08 & 78.33 $\pm$ 1.66 & 82.64 $\pm$ 2.55 & 93.36 $\pm$ 0.73 & 26.08 $\pm$ 2.78 \\
+No $L_{\mathrm{CKA}}$, no CKA fusion & $\checkmark$ & $\checkmark$ & $\times$ & $\times$ & $\times$ & 86.51 $\pm$ 0.48 & 77.26 $\pm$ 0.72 & 81.81 $\pm$ 0.14 & 92.86 $\pm$ 0.52 & 25.26 $\pm$ 2.31 \\
+No CBA & $\checkmark$ & $\times$ & $\times$ & $\times$ & $\times$ & 87.71 $\pm$ 0.53 & 79.04 $\pm$ 0.87 & 83.31 $\pm$ 1.50 & 93.59 $\pm$ 0.87 & 27.02 $\pm$ 2.10 \\
+No CNN & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ & \textbf{88.65 $\pm$ 0.40} & 80.63 $\pm$ 0.67 & 86.46 $\pm$ 2.20 & 92.19 $\pm$ 2.51 & 23.45 $\pm$ 0.65 \\
+\addlinespace[4pt]
+\midrule
 \multicolumn{11}{l}{\textit{Source: USOVA $\rightarrow$ Target: OTU}} \\
 \midrule
 Full & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & 81.68 $\pm$ 1.61 & 70.39 $\pm$ 2.25 & 81.71 $\pm$ 1.27 & 83.78 $\pm$ 2.72 & 23.17 $\pm$ 2.66 \\
@@ -85,6 +126,7 @@ No $L_{\mathrm{CKA}}$, no CKA fusion & $\checkmark$ & $\checkmark$ & $\times$ & 
 No CBA & $\checkmark$ & $\times$ & $\times$ & $\times$ & $\times$ & 84.84 $\pm$ 0.12 & 74.66 $\pm$ 0.17 & 84.93 $\pm$ 1.23 & 86.07 $\pm$ 1.51 & 18.26 $\pm$ 1.83 \\
 No CNN & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ & \textbf{85.17 $\pm$ 0.78} & \textbf{75.05 $\pm$ 1.05} & 84.65 $\pm$ 2.93 & \textbf{87.39 $\pm$ 4.26} & \textbf{16.28 $\pm$ 0.61} \\
 \addlinespace[4pt]
+\midrule
 \multicolumn{11}{l}{\textit{Source: USOVA $\rightarrow$ Target: OVATUS}} \\
 \midrule
 Full & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & 87.53 $\pm$ 1.64 & 78.20 $\pm$ 2.55 & 89.22 $\pm$ 1.27 & 86.63 $\pm$ 2.50 & 20.01 $\pm$ 2.11 \\

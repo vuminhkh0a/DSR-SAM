@@ -18,8 +18,9 @@ RUNS_DIR = WEIGHTS_DIR / 'runs'
 RUNS_SMOKE_DIR = WEIGHTS_DIR / 'runs_smoke'
 DATASETS_DIR = YOLO_ROOT / 'datasets'
 RESULTS_PATH = PROJECT_ROOT / 'logs_results' / 'results_yolo.json'
-BOX_FILE_TEMPLATE = str(PROJECT_ROOT / 'box_coords_yolov8_{size}.json')
-BOX_COORDS_PATH = PROJECT_ROOT / 'box_coords.json'
+BOX_COORDS_DIR = PROJECT_ROOT / 'box_coords'
+BOX_FILE_TEMPLATE = str(BOX_COORDS_DIR / 'box_coords_yolov8_{size}.json')
+BOX_COORDS_PATH = BOX_COORDS_DIR / 'box_coords.json'
 
 # DG domain name -> top-level key in box_coords.json.
 DOMAINS = ['OTU', 'OVATUS', 'USOVA']

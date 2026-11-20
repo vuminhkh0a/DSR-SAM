@@ -8,13 +8,15 @@ DSR-SAM2 ablation:
   * 8 variants: Full, No L_CKA, No gate, No L_CKA + no gate,
     No CKA fusion, No L_CKA + no CKA fusion, No CBA, No CNN.
   * all three sources OTU, OVATUS, USOVA, each tested on its two held-out
-    targets (single-source DG).
+    targets (single-source DG). Pass ``--study dsr_sam2_ablation_indomain``
+    to train and test on the SAME source instead (in-domain control).
   * seeds 42, 0, 100 by default; every source/variant/seed overwrites ONE
     checkpoint at
     ``weights/dsr_sam2/vit_b_dsr_sam2_ablation_overwrite_best.pth``.
   * box prompts are selected by ``SOTA_PROMPT_METHOD`` / ``SOTA_PROMPT_TAG``:
-    ``gt`` -> manual boxes from ``box_coords.json`` (tag ``manual``),
-    ``yolov8`` -> ``box_coords_yolov8_<size>.json`` (tag ``yolov8x``).
+    ``gt`` -> manual boxes from ``box_coords/box_coords.json`` (tag
+    ``manual``), ``yolov8`` -> ``box_coords/box_coords_yolov8_<size>.json``
+    (tag ``yolov8x``).
   * results appended to ``results.json`` as
     ``vit_b_dsr_sam2_ab2_<tag>_sam_s_<source>_t_<target>_best_<prompt>_seed<seed>``.
   * for one process per seed, set ``SOTA_SEEDS``, ``SOTA_LOG_FILE``,
@@ -93,7 +95,7 @@ def _parse_seeds(raw):
 # Fixed benchmark protocol for this runner. SOTA_SEEDS lets run.sh launch
 # one process per seed; omit it to keep the original 42 -> 0 -> 100 loop.
 # Prompt source is configurable so the same runner can use manual boxes
-# (box_coords.json) or YOLOv8-predicted boxes without code changes.
+# (box_coords/box_coords.json) or YOLOv8-predicted boxes without code changes.
 SEEDS = _parse_seeds(os.environ['SOTA_SEEDS']) if os.environ.get('SOTA_SEEDS') \
     else (42, 0, 100)
 PROMPT_METHOD = (os.environ.get('SOTA_PROMPT_METHOD', 'yolov8').strip()
@@ -102,8 +104,9 @@ PROMPT_YOLO_SIZE = (os.environ.get('SOTA_PROMPT_YOLO_SIZE', 'x').strip()
                     or 'x')
 PROMPT_TAG = (os.environ.get('SOTA_PROMPT_TAG', 'yolov8x').strip()
               or 'yolov8x')
-PROMPT_FILE = ('box_coords.json' if PROMPT_METHOD.lower() in ('gt', 'manual')
-               else f'box_coords_yolov8_{PROMPT_YOLO_SIZE}.json')
+PROMPT_FILE = ('box_coords/box_coords.json'
+               if PROMPT_METHOD.lower() in ('gt', 'manual')
+               else f'box_coords/box_coords_yolov8_{PROMPT_YOLO_SIZE}.json')
 
 
 def _stdout_is_log_file():
@@ -191,6 +194,7 @@ SOURCE_DATASETS = None
 # Set ACTIVE_STUDY = None to use METHOD_SPECS again.
 # ---------------------------------------------------------------------------
 ACTIVE_STUDY = 'dsr_sam2_ablation'
+DSR_SAM2_ABLATION_IN_DOMAIN_STUDY = 'dsr_sam2_ablation_indomain'
 
 DSR_SAM2_ABLATION_SOURCES = ('OTU', 'OVATUS', 'USOVA')
 DSR_SAM2_ABLATION_COMPLETED = ()  # all sources re-run with the new CKA
@@ -199,6 +203,18 @@ DSR_SAM2_ABLATION_TARGETS_FOR = {
     'OVATUS': ('OTU', 'USOVA'),
     'USOVA': ('OTU', 'OVATUS'),
 }
+# In-domain variant: train on a source, test on the SAME source's test split.
+DSR_SAM2_ABLATION_INDOMAIN_TARGETS_FOR = {
+    source: (source,) for source in DSR_SAM2_ABLATION_SOURCES
+}
+
+
+def _ablation_targets_for(study):
+    """Return the source->targets map for the selected ablation study."""
+    if study == DSR_SAM2_ABLATION_IN_DOMAIN_STUDY:
+        return DSR_SAM2_ABLATION_INDOMAIN_TARGETS_FOR
+    return DSR_SAM2_ABLATION_TARGETS_FOR
+
 DSR_SAM2_ABLATION_OVERWRITE = 'dsr_sam2_ablation_overwrite'
 # (tag, cnn_branch, cba_last_n, gate, cka_fusion, lcka) for the ab2 study.
 # tools/make_ablation_table.py still describes the legacy ab grid.
@@ -297,7 +313,9 @@ def parse_study_argv(argv=None):
     """Resolve the active study (--study > ACTIVE_STUDY) and --dry-run."""
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument('--study', default=ACTIVE_STUDY,
-                        choices=('dsr_sam2_ablation', 'none'))
+                        choices=('dsr_sam2_ablation',
+                                 DSR_SAM2_ABLATION_IN_DOMAIN_STUDY,
+                                 'none'))
     parser.add_argument('--dry-run', action='store_true')
     args, _ = parser.parse_known_args(argv)
     return args
@@ -448,8 +466,15 @@ def run_method(name, datasets):
         metrics_utils.RESULT_SUFFIX = ''
 
 
-def run_dsr_sam2_ablation_study(dry_run=False):
-    """Run the 8-variant DSR-SAM2 ab2 ablation on all three sources."""
+def run_dsr_sam2_ablation_study(dry_run=False, study=None):
+    """Run the 8-variant DSR-SAM2 ab2 ablation on all three sources.
+
+    ``study`` selects the source->target protocol:
+      * 'dsr_sam2_ablation'          -> leave-one-out (out-of-domain) targets
+      * 'dsr_sam2_ablation_indomain' -> train/test on the same source
+    """
+    study = study or ACTIVE_STUDY
+    targets_for = _ablation_targets_for(study)
     module = importlib.import_module('DG.dsr_sam2.main')
     base_cfg = dict(module.CONFIG)
     # One checkpoint per seed process: suffix the overwrite name instead of
@@ -480,11 +505,11 @@ def run_dsr_sam2_ablation_study(dry_run=False):
                    os.environ['DSR_SAM_DATASETS'].replace(',', ' ').split()
                    if s.strip()]
         unknown = [s for s in sources
-                   if s not in DSR_SAM2_ABLATION_TARGETS_FOR]
+                   if s not in targets_for]
         if unknown:
             raise SystemExit(
                 f'Unknown source(s) in DSR_SAM_DATASETS: {unknown}; '
-                f'choose from {list(DSR_SAM2_ABLATION_TARGETS_FOR)}')
+                f'choose from {list(targets_for)}')
     else:
         sources = list(DSR_SAM2_ABLATION_SOURCES)
     skipped = [s for s in sources if s in DSR_SAM2_ABLATION_COMPLETED]
@@ -495,7 +520,7 @@ def run_dsr_sam2_ablation_study(dry_run=False):
         raise SystemExit(
             'No source left to run after skipping completed source(s): '
             f'{list(DSR_SAM2_ABLATION_COMPLETED)}')
-    runs = [(source, list(DSR_SAM2_ABLATION_TARGETS_FOR[source]))
+    runs = [(source, list(targets_for[source]))
             for source in sources]
     n_trainings = len(runs) * len(DSR_SAM2_ABLATIONS) * len(SEEDS)
     sources_desc = '; '.join(
@@ -507,6 +532,10 @@ def run_dsr_sam2_ablation_study(dry_run=False):
 
     print(f'\n{"#" * 70}')
     print('# DSR-SAM2 ABLATION STUDY')
+    mode = ('in-domain (train/test same source)'
+            if study == DSR_SAM2_ABLATION_IN_DOMAIN_STUDY
+            else 'out-of-domain (leave-one-out)')
+    print(f'# mode     : {mode}')
     print(f'# sources  : {sources_desc}')
     print(f'# trainings: {len(runs)} source(s) x {len(DSR_SAM2_ABLATIONS)} '
           f'variants x {len(SEEDS)} seeds = {n_trainings}')
@@ -606,7 +635,8 @@ def main(argv=None):
         metrics_utils.RESULT_SUFFIX = ''
         if not study_args.dry_run:
             reset_log(study_args.study)
-        run_dsr_sam2_ablation_study(dry_run=study_args.dry_run)
+        run_dsr_sam2_ablation_study(dry_run=study_args.dry_run,
+                                    study=study_args.study)
         return
 
     methods = parse_methods_argv(argv)

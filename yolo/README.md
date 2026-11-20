@@ -7,16 +7,16 @@ This folder vendors the reference YOLOv8 repository
 * `yolo/ultralytics/` — copied reference code (models, loss, trainer,
   dataloaders, predictor, validator).
 * `yolo/data.py` — builds YOLO-format datasets from the existing DG splits and
-  `box_coords.json` (read-only).
+  `box_coords/box_coords.json` (read-only).
 * `yolo/train.py` — one training run (source, size, seed).
 * `yolo/evaluate.py` — detection metrics on all three test domains.
-* `yolo/predict.py` — writes `box_coords_yolov8_<size>.json`.
+* `yolo/predict.py` — writes `box_coords/box_coords_yolov8_<size>.json`.
 * `yolo/main.py` — runs configured sizes (default n,s) x 3 seeds x 3 sources.
 
 The reference hyperparameters are used (`optimizer=SGD`, `lr0=0.01`,
 `lrf=0.01`, `momentum=0.937`, `weight_decay=0.0005`, `warmup_epochs=3`,
 `box=7.5`, `cls=0.5`, `dfl=1.5`, `nbs=64`, `patience=50`, `close_mosaic=10`).
-Image size is **256**, matching the coordinate space of `box_coords.json` and
+Image size is **256**, matching the coordinate space of `box_coords/box_coords.json` and
 the SAM inputs.
 
 ## Environment
@@ -36,7 +36,7 @@ pip install "setuptools==80.9.0"   # pkg_resources was removed in setuptools 82
 
 ```bash
 # Smoke test: first configured size (n), seed 42, all 3 sources, 1 epoch.
-# Writes logs_results/results_yolo_smoke.json and box_coords_yolov8_n_smoke.json
+# Writes logs_results/results_yolo_smoke.json and box_coords/box_coords_yolov8_n_smoke.json
 # and does NOT overwrite the full-run files.
 python -m yolo.main --smoke
 
@@ -55,7 +55,7 @@ python -m yolo.main --skip-train
 # Train only (no evaluation / no box files)
 python -m yolo.main --skip-eval --skip-boxes
 
-# Rebuild the copied datasets from box_coords.json
+# Rebuild the copied datasets from box_coords/box_coords.json
 python -m yolo.main --force-data
 ```
 
@@ -73,10 +73,10 @@ All tqdm progress bars from the reference code are disabled at import time by
 | `weights/yolo/runs/yolov8<size>_seed<seed>_s_<source>/weights/best.pt` | Full-run checkpoints. |
 | `weights/yolo/runs_smoke/...` | Smoke-run checkpoints (kept separate so a 1-epoch smoke model can never block a full run). |
 | `logs_results/results_yolo.json` | Full detection results (or `logs_results/results_yolo_smoke.json`). |
-| `box_coords_yolov8_{n,s,m,l,x}.json` | Full seed-42 prompt boxes, one file per size (or `..._n_smoke.json`). |
+| `box_coords/box_coords_yolov8_{n,s,m,l,x}.json` | Full seed-42 prompt boxes, one file per size (or `..._n_smoke.json`). |
 | `yolo/datasets/<OTU2D|OVATUS|USOVA3D>/` | Copied images + YOLO labels + `data*.yaml`. |
 
-No existing weight file and **no `box_coords.json` content is changed**.
+No existing weight file and **no `box_coords/box_coords.json` content is changed**.
 
 ### `logs_results/results_yolo.json`
 
@@ -106,7 +106,7 @@ A list of records, one per (size, seed, source, target):
 `DetectionValidator` (0–100 scale). `box_iou` is the mean over GT boxes of the
 best IoU with any predicted box (0–100 scale).
 
-### `box_coords_yolov8_<size>.json`
+### `box_coords/box_coords_yolov8_<size>.json`
 
 Seed 42 only. The file is source-keyed so the same target test image can have
 different prompts for `s_OTU` and `s_USOVA`:
@@ -124,7 +124,7 @@ different prompts for `s_OTU` and `s_USOVA`:
 ```
 
 * Each entry keeps exactly `{image, mask, boxes}`, with `x_min y_min x_max
-  y_max` in 256-space, in `box_coords.json` order.
+  y_max` in 256-space, in `box_coords/box_coords.json` order.
 * USOVA blank-GT slices are absent because `utils.data.get_datasets` excludes
   them (same samples as every DG method).
 * All splits are predicted for completeness. The boxes required by a DG run
@@ -138,8 +138,8 @@ The box-prompt DG methods now accept:
 
 ```python
 CONFIG = {
-    'prompt_method': 'gt',       # 'gt' -> box_coords.json
-                                 # 'yolov8' -> box_coords_yolov8_<prompt_yolo_size>.json
+    'prompt_method': 'gt',       # 'gt' -> box_coords/box_coords.json
+                                 # 'yolov8' -> box_coords/box_coords_yolov8_<prompt_yolo_size>.json
     'prompt_yolo_size': 'm',     # n / s / m / l / x (default m)
 }
 ```
@@ -173,7 +173,7 @@ These are minimal compatibility/behavior fixes; see `PATCHES.md` for details.
 
 ## Notes / decisions
 
-* `box_coords.json` is opened read-only. The YOLO labels are derived from it;
+* `box_coords/box_coords.json` is opened read-only. The YOLO labels are derived from it;
   `generate_bounding_box.py` is not run.
 * `docs/config.md` lists an old `box: 0.05`, while the actual reference
   `default.yaml` and training code use `box: 7.5`; the code default is used.

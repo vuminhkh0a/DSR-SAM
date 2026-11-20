@@ -47,8 +47,70 @@ export PYTHONHASHSEED=42
 # ========== DG DSR-SAM2 (dual-branch ViT + ResNet18 CNN, CKA CBA) ==========
 # nohup python3 -m DG.dsr_sam2.main > "$LOG_FILE" 2>&1 &
 
-# ========== DG SAM + LoRA rank 8 (plain baseline: SAM + LoRA only) ==========
-# nohup python3 -u -m DG.sam_novel1.main > "$LOG_FILE" 2>&1 &
+# ========== DG SAM-novel1 (SAM+LoRA r=16 + ResNet18 dual branch + 4 CAMs) ==========
+# 3 processes = 3 seeds (42, 0, 100). Each process runs all 3 sources
+# (OTU, OVATUS, USOVA) sequentially and tests in-domain first, then the two
+# out-of-domain targets. Mask decoder outputs 256x256 via MA-SAM-style
+# progressive upsampling. Per-process artifacts:
+#   logs_results/log_sam_novel1_r18_r16_x16_seed<seed>.txt
+#   logs_results/results_sam_novel1_r18_r16_x16_seed<seed>.json
+#   weights/sam_novel1/vit_b_sam_novel1_r18_r16_x16_s_<source>_seed<seed>_best.pth
+# Manual GT boxes (PROMPT_METHOD=gt) by default.
+#
+# OUT_DIR="logs_results"
+# mkdir -p "$OUT_DIR"
+# TAG="sam_novel1_r18_r16_x16"
+# for SEED in 42 0 100; do
+#     setsid nohup env \
+#         PYTHONHASHSEED="$SEED" \
+#         SEED="$SEED" \
+#         PROMPT_METHOD="gt" \
+#         SAM_NOVEL1_RESULT_SUFFIX="_seed${SEED}" \
+#         SAM_NOVEL1_RESULTS_FILE="${OUT_DIR}/results_${TAG}_seed${SEED}.json" \
+#         SAM_NOVEL1_WEIGHT_SUFFIX="_seed${SEED}" \
+#         python3 -u -m DG.sam_novel1.main \
+#         < /dev/null > "${OUT_DIR}/log_${TAG}_seed${SEED}.txt" 2>&1 &
+# done
+
+# ========== DG SAM-novel1 Tier-1 ablation (main_a) — CURATED 7 ==========
+# Active run: 3 processes = 3 seeds (42, 0, 100). Each process runs all 3
+# sources and exactly the 7 curated Tier-1 cases, testing in-domain first.
+# SAM_NOVEL1_GRID is pinned to "curated"; SAM_NOVEL1_CASES is cleared so an
+# exported subset filter does not reduce the 7 cases.
+# LFM is studied only as ON/OFF; its internal CSFM is fixed ON when LFM is ON.
+# Disk policy: ONE shared checkpoint per seed process, overwritten after every
+# case:
+#   weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed<seed>_best.pth
+# Results are per seed and per case:
+#   logs_results/results_sam_novel1_r18_r16_x16_ablation_seed<seed>.json
+# CUDA_DEVICE comes from y_DG/.env (utils/env.py). If CUDA_VISIBLE_DEVICES
+# masks that physical GPU, unset it (or expose the GPU), e.g.:
+#   unset CUDA_VISIBLE_DEVICES
+# OUT_DIR="logs_results"
+# mkdir -p "$OUT_DIR"
+# TAG="sam_novel1_r18_r16_x16_ablation"
+# for SEED in 42 0 100; do
+#     setsid nohup env \
+#         PYTHONHASHSEED="$SEED" \
+#         SEED="$SEED" \
+#         SAM_NOVEL1_GRID="curated" \
+#         SAM_NOVEL1_CASES="" \
+#         PROMPT_METHOD="gt" \
+#         SAM_NOVEL1_RESULT_SUFFIX="_seed${SEED}" \
+#         SAM_NOVEL1_RESULTS_FILE="${OUT_DIR}/results_${TAG}_seed${SEED}.json" \
+#         python3 -u -m DG.sam_novel1.main_a \
+#         < /dev/null > "${OUT_DIR}/log_${TAG}_seed${SEED}.txt" 2>&1 &
+# done
+#
+# # Each run is in its own session (setsid), so Ctrl-C here only stops the tail.
+# if [ "${TAIL_LOGS:-1}" = "1" ]; then
+#     echo "Tailing curated SAM-novel1 ablation logs (Ctrl-C stops tailing, not the runs)"
+#     tail -f "${OUT_DIR}/log_${TAG}_seed42.txt" \
+#             "${OUT_DIR}/log_${TAG}_seed0.txt" \
+#             "${OUT_DIR}/log_${TAG}_seed100.txt"
+# else
+#     echo "Launched curated SAM-novel1 ablation in background. Logs: ${OUT_DIR}/log_${TAG}_seed*.txt"
+# fi
 
 # ========== DG SAMMed (leveraging SAM for single-source DG) ==========
 # nohup python3 -m DG.sammed.main > "$LOG_FILE" 2>&1 &
@@ -91,36 +153,97 @@ export PYTHONHASHSEED=42
 # Smoke: first configured size (n), seed 42, all sources, 1 epoch -> logs_results/results_yolo_smoke.json
 # nohup python3 -u -m yolo.main --smoke > logs_results/log_yolo_smoke.txt 2>&1 &
 
-# ========== DSR-SAM2 ab2 ablation study — 3 parallel processes, one per seed ==========
-# 8 variants x all 3 sources x one seed per process, MANUAL box prompts
-# (box_coords.json, prompt_method='gt').
+# ========== DSR-SAM2 ab2 ablation — OUT-OF-DOMAIN (completed; kept for reference) ==========
+# 8 variants x all 3 sources x one seed per process, MANUAL box prompts.
+# Uncomment this block (and comment the in-domain block below) to re-run it.
+# OUT_DIR="logs_results"
+# mkdir -p "$OUT_DIR"
+# ABL_TAG="dsr_sam2_manual_ablation"
+# for SEED in 42 0 100; do
+#     setsid nohup env \
+#         CUDA_DEVICE=cuda:2 \
+#         PYTHONHASHSEED="$SEED" \
+#         SOTA_SEEDS="$SEED" \
+#         SOTA_PROMPT_METHOD="gt" \
+#         SOTA_PROMPT_TAG="manual" \
+#         SOTA_WEIGHT_PREFIX="dsr_sam2_manual_ablation_overwrite" \
+#         SOTA_WEIGHT_SUFFIX="_seed${SEED}" \
+#         SOTA_LOG_FILE="${OUT_DIR}/log_${ABL_TAG}_seed${SEED}.txt" \
+#         SOTA_RESULTS_FILE="${OUT_DIR}/results_${ABL_TAG}_seed${SEED}.json" \
+#         python3 -u -m DG.sota.run_sota \
+#         < /dev/null > "${OUT_DIR}/log_${ABL_TAG}_seed${SEED}.txt" 2>&1 &
+# done
+
+# ========== DSR-SAM2 ab2 ablation — IN-DOMAIN, 3 parallel processes ==========
+# 8 variants x all 3 sources x one seed per process; train and test on the
+# SAME source domain (source train/val -> source test).
+# MANUAL box prompts (box_coords/box_coords.json, prompt_method='gt').
 # Each process writes its own log, results file and checkpoint:
-#   logs_results/log_dsr_sam2_manual_ablation_seed<seed>.txt
-#   logs_results/results_dsr_sam2_manual_ablation_seed<seed>.json
-#   weights/dsr_sam2/vit_b_dsr_sam2_manual_ablation_overwrite_seed<seed>_best.pth
-# Result names use the suffix _manual_seed<seed>.
+#   logs_results/log_dsr_sam2_manual_indomain_ablation_seed<seed>.txt
+#   logs_results/results_dsr_sam2_manual_indomain_ablation_seed<seed>.json
+#   weights/dsr_sam2/vit_b_dsr_sam2_manual_indomain_ablation_overwrite_seed<seed>_best.pth
+# Result names use the suffix _manual_indomain_seed<seed> and t_<source>.
 # All three run on physical GPU 2 (CUDA_DEVICE=cuda:2). If the GPU runs out
 # of memory, lower 'batch_size' in DG/dsr_sam2/main.py or run the seeds
 # sequentially instead.
+# Disabled while the SAM-novel1 Tier-1 curated run is active.
+# OUT_DIR="logs_results"
+# mkdir -p "$OUT_DIR"
+# ABL_TAG="dsr_sam2_manual_indomain_ablation"
+# for SEED in 42 0 100; do
+#     setsid nohup env \
+#         CUDA_DEVICE=cuda:2 \
+#         PYTHONHASHSEED="$SEED" \
+#         SOTA_SEEDS="$SEED" \
+#         SOTA_PROMPT_METHOD="gt" \
+#         SOTA_PROMPT_TAG="manual_indomain" \
+#         SOTA_WEIGHT_PREFIX="dsr_sam2_manual_indomain_ablation_overwrite" \
+#         SOTA_WEIGHT_SUFFIX="_seed${SEED}" \
+#         SOTA_LOG_FILE="${OUT_DIR}/log_${ABL_TAG}_seed${SEED}.txt" \
+#         SOTA_RESULTS_FILE="${OUT_DIR}/results_${ABL_TAG}_seed${SEED}.json" \
+#         python3 -u -m DG.sota.run_sota --study dsr_sam2_ablation_indomain \
+#         < /dev/null > "${OUT_DIR}/log_${ABL_TAG}_seed${SEED}.txt" 2>&1 &
+# done
+#
+# # Each run is in its own session (setsid), so Ctrl-C here only stops the tail.
+# if [ "${TAIL_LOGS:-1}" = "1" ]; then
+#     echo "Tailing per-seed logs (Ctrl-C stops tailing, not the runs)"
+#     tail -f "${OUT_DIR}/log_${ABL_TAG}_seed42.txt" \
+#             "${OUT_DIR}/log_${ABL_TAG}_seed0.txt" \
+#             "${OUT_DIR}/log_${ABL_TAG}_seed100.txt"
+# else
+#     echo "Launched in background. Logs: ${OUT_DIR}/log_${ABL_TAG}_seed*.txt"
+# fi
+
+# ========== DG SAM-novel2 (SAM + LoRA r=8 + MBPFMoE + FA) ==========
+# Full model (fa_moe) on both dataset combos:
+#   nohup python3 -u -m DG.sam_novel2.main > logs_results/log_sam_novel2_full.txt 2>&1 &
+#
+# 4-case ablation, 3 seed processes. Each process runs both combos
+# (ovarian + breast), all 4 cases, all 3 sources per combo, and keeps ONE
+# weight file per seed (overwritten after every case/source):
+#   logs_results/log_sam_novel2_seed<seed>.txt
+#   logs_results/results_sam_novel2_seed<seed>.json
+#   weights/sam_novel2/sam_novel2_seed<seed>_s_<source>_t_all_<case>_best.pth
+#
 OUT_DIR="logs_results"
 mkdir -p "$OUT_DIR"
-ABL_TAG="dsr_sam2_manual_ablation"
 for SEED in 42 0 100; do
-    nohup env \
-        CUDA_DEVICE=cuda:2 \
+    setsid nohup env \
         PYTHONHASHSEED="$SEED" \
-        SOTA_SEEDS="$SEED" \
-        SOTA_PROMPT_METHOD="gt" \
-        SOTA_PROMPT_TAG="manual" \
-        SOTA_WEIGHT_PREFIX="dsr_sam2_manual_ablation_overwrite" \
-        SOTA_WEIGHT_SUFFIX="_seed${SEED}" \
-        SOTA_LOG_FILE="${OUT_DIR}/log_${ABL_TAG}_seed${SEED}.txt" \
-        SOTA_RESULTS_FILE="${OUT_DIR}/results_${ABL_TAG}_seed${SEED}.json" \
-        python3 -u -m DG.sota.run_sota \
-        > "${OUT_DIR}/log_${ABL_TAG}_seed${SEED}.txt" 2>&1 &
+        SEED="$SEED" \
+        PROMPT_METHOD="gt" \
+        SAM_NOVEL2_RESULTS_FILE="${OUT_DIR}/results_sam_novel2_seed${SEED}.json" \
+        python3 -u -m DG.sam_novel2.main_a \
+        < /dev/null > "${OUT_DIR}/log_sam_novel2_seed${SEED}.txt" 2>&1 &
 done
 
-echo "Tailing per-seed logs (Ctrl-C stops tailing, not the runs)"
-tail -f "${OUT_DIR}/log_${ABL_TAG}_seed42.txt" \
-        "${OUT_DIR}/log_${ABL_TAG}_seed0.txt" \
-        "${OUT_DIR}/log_${ABL_TAG}_seed100.txt"
+# Each run is in its own session (setsid), so Ctrl-C here only stops the tail.
+if [ "${TAIL_LOGS:-1}" = "1" ]; then
+    echo "Tailing SAM-novel2 ablation logs (Ctrl-C stops tailing, not the runs)"
+    tail -f "${OUT_DIR}/log_sam_novel2_seed42.txt" \
+            "${OUT_DIR}/log_sam_novel2_seed0.txt" \
+            "${OUT_DIR}/log_sam_novel2_seed100.txt"
+else
+    echo "Launched SAM-novel2 ablation. Logs: ${OUT_DIR}/log_sam_novel2_seed*.txt"
+fi

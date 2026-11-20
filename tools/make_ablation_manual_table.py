@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
 """Build a standalone LaTeX ablation table for the MANUAL-prompt DSR-SAM2 study.
 
-Reads the three per-seed result files produced by the 3 parallel processes:
-    logs_results/results_dsr_sam2_manual_ablation_seed0.json
-    logs_results/results_dsr_sam2_manual_ablation_seed42.json
-    logs_results/results_dsr_sam2_manual_ablation_seed100.json
+Combines the out-of-domain and in-domain runs, each produced by 3 parallel
+per-seed processes:
 
-The prompts are manual (ground-truth) boxes from ``box_coords.json``
+  out-of-domain (6 panels, 48 rows per seed):
+      logs_results/results_dsr_sam2_manual_ablation_seed<seed>.json
+      names end with ..._best_manual_seed<seed>
+
+  in-domain (3 panels, 24 rows per seed):
+      logs_results/results_dsr_sam2_manual_indomain_ablation_seed<seed>.json
+      names end with ..._best_manual_indomain_seed<seed>
+
+Prompts are manual (ground-truth) boxes from ``box_coords/box_coords.json``
 (``prompt_method='gt'``), not YOLOv8-predicted boxes.
 
-Each file must contain exactly the 8 variants x 3 sources x 2 targets = 48
-test results for its seed.  Every row is looked up by its exact result name
-(no fuzzy matching); the script fails on missing/duplicate/unexpected entries.
+Panels per source: <source>-><source> (in-domain), then the two held-out
+targets (out-of-domain), e.g. OTU->OTU, OTU->OVATUS, OTU->USOVA.
 
-Values are mean +/- sample std (ddof=1) over seeds 42, 0, 100.  The best mean
-per metric per source->target panel is bold (HD95: lowest is best).
+Every row is looked up by its exact result name (no fuzzy matching); the
+script fails on missing/duplicate/unexpected entries. Values are mean +/-
+sample std (ddof=1) over seeds 42, 0, 100. The best mean per metric per panel
+is bold (HD95: lowest is best).
 
 Usage (from y_DG/):
     python3 tools/make_ablation_manual_table.py
@@ -33,27 +40,36 @@ from tools.make_ablation_table import (  # noqa: E402
 )
 
 SEEDS = (42, 0, 100)
-RESULTS_PATHS = {
-    seed: ROOT / 'logs_results' / f'results_dsr_sam2_manual_ablation_seed{seed}.json'
+RESULTS_DIR = ROOT / 'logs_results'
+OUT_RESULTS = {
+    seed: RESULTS_DIR / f'results_dsr_sam2_manual_ablation_seed{seed}.json'
     for seed in SEEDS
 }
-TEX_PATH = ROOT / 'ablation_dsr_sam2_manual.tex'
+IN_RESULTS = {
+    seed: RESULTS_DIR / f'results_dsr_sam2_manual_indomain_ablation_seed{seed}.json'
+    for seed in SEEDS
+}
+TEX_DIR = ROOT / 'tex'
+TEX_PATH = TEX_DIR / 'ablation_dsr_sam2_manual.tex'
+TEX_DIR.mkdir(parents=True, exist_ok=True)
+
+# Per source: in-domain panel first, then the two out-of-domain targets.
+PANELS_FOR = {
+    source: (source, *TARGETS_FOR[source]) for source in SOURCES
+}
 
 NAME_RE = re.compile(
     r'^(?:gpu\d+|cpu)_vit_b_dsr_sam2_ab2_(?P<tag>.+?)_sam_s_'
     r'(?P<source>OTU|OVATUS|USOVA)_t_(?P<target>OTU|OVATUS|USOVA)_best'
-    r'_manual_seed(?P<seed>\d+)$'
+    r'_manual(?P<indomain>_indomain)?_seed(?P<seed>\d+)$'
 )
 
 
-def load_seed(seed):
-    """Return {(tag, source, target): results} for one seed file."""
-    path = RESULTS_PATHS[seed]
+def _load_file(path, seed, expect_in_domain, runs):
     if not path.is_file():
         raise SystemExit(f'Missing results file: {path}')
     rows = json.loads(path.read_text())
 
-    runs = {}
     for entry in rows:
         name = str(entry.get('name', ''))
         m = NAME_RE.match(name)
@@ -63,10 +79,29 @@ def load_seed(seed):
             raise SystemExit(
                 f'{path.name}: entry has seed {m.group("seed")}, expected {seed}: {name}'
             )
-        key = (m.group('tag'), m.group('source'), m.group('target'))
+        is_in_domain = bool(m.group('indomain'))
+        if is_in_domain != expect_in_domain:
+            raise SystemExit(
+                f'{path.name}: unexpected {"in" if is_in_domain else "out"}-domain '
+                f'name: {name}'
+            )
+        source = m.group('source')
+        target = m.group('target')
+        if is_in_domain and source != target:
+            raise SystemExit(f'{path.name}: in-domain name with source != target: {name}')
+        if not is_in_domain and source == target:
+            raise SystemExit(f'{path.name}: out-domain name with source == target: {name}')
+        key = (m.group('tag'), source, target)
         if key in runs:
             raise SystemExit(f'{path.name}: duplicate entry {key}')
         runs[key] = entry['results']
+
+
+def load_seed(seed):
+    """Return {(tag, source, target): results} for one seed (both protocols)."""
+    runs = {}
+    _load_file(OUT_RESULTS[seed], seed, False, runs)
+    _load_file(IN_RESULTS[seed], seed, True, runs)
     return runs
 
 
@@ -76,7 +111,7 @@ def validate(all_runs):
         (tag, source, target)
         for tag, *_ in ABLATIONS
         for source in SOURCES
-        for target in TARGETS_FOR[source]
+        for target in PANELS_FOR[source]
     }
     for seed in SEEDS:
         missing = sorted(expected_keys - set(all_runs[seed]))
@@ -128,9 +163,10 @@ def build_table(all_runs):
         (r'\caption{DSR-SAM2 ablation study with manual (ground-truth) box '
          r'prompts from \texttt{box\_coords.json} (CBA $n=8$, gate width '
          r'$C=768$). Values are mean $\pm$ sample std over seeds 42, 0, 100. '
-         r'$\checkmark$/$\times$ denote enabled/disabled switches; the gate '
-         r'is inactive when CKA fusion is disabled. Best mean per metric per '
-         r'source$\rightarrow$target panel is \textbf{bold} (HD95: lower is '
+         r'Panels where source $=$ target are \textit{in-domain}; the others '
+         r'are out-of-domain. $\checkmark$/$\times$ denote enabled/disabled '
+         r'switches; the gate is inactive when CKA fusion is disabled. Best '
+         r'mean per metric per panel is \textbf{bold} (HD95: lower is '
          r'better).}'),
         r'\label{tab:ablation_dsr_sam2_manual}\\',
         r'\toprule',
@@ -151,7 +187,7 @@ def build_table(all_runs):
     ]
 
     for source in SOURCES:
-        for target in TARGETS_FOR[source]:
+        for target in PANELS_FOR[source]:
             stats = {
                 tag: stats_for(all_runs, tag, source, target)
                 for tag, *_ in ABLATIONS
@@ -163,10 +199,11 @@ def build_table(all_runs):
                 for metric in METRICS
             }
 
-            lines.append(
-                r'\multicolumn{11}{l}{\textit{Source: %s $\rightarrow$ Target: %s}} \\'
-                % (source, target)
-            )
+            panel = f'Source: {source} $\\rightarrow$ Target: {target}'
+            if target == source:
+                panel += ' (in-domain)'
+            lines.append(r'\midrule')
+            lines.append(r'\multicolumn{11}{l}{\textit{%s}} \\' % panel)
             lines.append(r'\midrule')
             for tag, *_ in ABLATIONS:
                 cells = [
@@ -193,10 +230,11 @@ def main():
     all_runs = {seed: load_seed(seed) for seed in SEEDS}
     validate(all_runs)
     TEX_PATH.write_text(build_table(all_runs))
-    n_panels = sum(len(TARGETS_FOR[s]) for s in SOURCES)
+    n_panels = sum(len(PANELS_FOR[s]) for s in SOURCES)
     print(f'Wrote {TEX_PATH}')
     print(f'Seeds: {SEEDS}; variants: {len(ABLATIONS)}; '
-          f'panels: {n_panels}; rows: {n_panels * len(ABLATIONS)}')
+          f'panels: {n_panels} (3 in-domain + 6 out-of-domain); '
+          f'rows: {n_panels * len(ABLATIONS)}')
 
 
 if __name__ == '__main__':

@@ -34,7 +34,9 @@ RESULTS_PATHS = {
     seed: ROOT / 'logs_results' / f'results_dsr_sam2_yolov8x_ablation_seed{seed}.json'
     for seed in SEEDS
 }
-TEX_PATH = ROOT / 'ablation_dsr_sam2_yolov8x.tex'
+TEX_DIR = ROOT / 'tex'
+TEX_PATH = TEX_DIR / 'ablation_dsr_sam2_yolov8x.tex'
+TEX_DIR.mkdir(parents=True, exist_ok=True)
 
 NAME_RE = re.compile(
     r'^(?:gpu\d+|cpu)_vit_b_dsr_sam2_ab2_(?P<tag>.+?)_sam_s_'

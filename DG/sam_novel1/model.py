@@ -1,13 +1,41 @@
 """
-SAM + LoRA (rank 8) baseline for single-source domain generalization.
+SAM-novel1: SAM ViT-B + LoRA with a ResNet dual branch.
 
-Architecture:
-  * SAM image encoder (ViT-B by default) with a plain LoRA adapter on the
-    q and v projections of every transformer block.
-  * Image encoder and prompt encoder are frozen; LoRA matrices and the
-    mask decoder are trained.
-  * Bounding-box prompts follow the benchmark data pipeline.
-  * No EMA, no subspace truncation, no auxiliary loss: just SAM + LoRA.
+Architecture (256x256 input -> ViT 16x16 tokens):
+  * ViT branch: SAM ViT-B with LoRA (rank 16 by default) on the q/v
+    projections.
+  * CNN branch: ImageNet1k ResNet18 (default) or ResNet50 stem +
+    layer1..layer4 (avgpool/fc dropped).
+  * Four fusion points, after the 1-based SAM blocks 2/5/8/11:
+        SAM block 2  <-> ResNet layer1
+        SAM block 5  <-> ResNet layer2
+        SAM block 8  <-> ResNet layer3
+        SAM block 11 <-> ResNet layer4
+    (0-based indices 1/4/7/10.)
+  * At each fusion point a Cross Attention Module (CAM) updates both
+    branches; the updated ViT state continues through the next ViT block and
+    the updated CNN state continues through the next ResNet stage.
+  * Last Fusion Module (LFM) before the SAM neck:
+        V_fil    = V + Filter_V(V)
+        C_fil_re = RM(Filter_C(C))
+        output   = FFN(V_fil + C_fil_re)
+    where V is the SAM block-12 output and C is CAM4's C_next.
+  * No EMA, no KD, no CKA/AUX loss: segmentation loss only.
+  * Tier-1 ablation switches: use_cnn, use_cam, use_lfm, use_gate,
+    cam_use_csfm_v/c, lfm_use_csfm_v/c.  use_cnn=False is the plain
+    SAM+LoRA baseline; CNN-without-CAM (A1) is not supported.
+
+Modules inside CAM:
+  * RM  (Reshape Module): 1x1 channel projection + transposed conv / avgpool
+    / identity to match the other branch's spatial grid.
+  * CSFM (Channel-Spatial Filter Module): ViT filter = DW conv -> SE(r=8) ->
+    PW conv; CNN filter = CBAM(r=8). Applied once in each branch's native
+    space, then RM.  V_fil = V + Filter_V(V) (ViT residual), while
+    C_fil = CBAM(C) (CNN, no residual, as in the original CBAM).
+  * Cross-attention: V_fil as query, RM(C_fil) as key/value, 12 heads.
+  * FFN: 768 -> 3072 -> 768, GELU.
+  * AttentionGate: C_next = C_fil * sigmoid(psi(ReLU(W_x(C_fil) +
+    W_g(RM(V_fil))))).
 """
 import math
 from functools import partial
@@ -16,6 +44,19 @@ from typing import Any, Optional, Tuple, Type
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+try:  # torchvision is only needed for the ImageNet CNN branch
+    from torchvision.models import (
+        ResNet18_Weights,
+        ResNet50_Weights,
+        resnet18,
+        resnet50,
+    )
+except ImportError:  # pragma: no cover - torchvision is present in khoa-env
+    ResNet18_Weights = None
+    ResNet50_Weights = None
+    resnet18 = None
+    resnet50 = None
 
 from utils.seed import deterministic_warn_only
 
@@ -186,6 +227,367 @@ class Block(nn.Module):
         return x
 
 
+# ============================================================
+# ResNet CNN branch (ImageNet1k; avgpool and fc dropped)
+# ============================================================
+
+RESNET_STAGE_CHANNELS = {
+    # stem: 256 -> 64; layer1..layer4 -> 64/32/16/8
+    'resnet18': (64, 128, 256, 512),
+    'resnet50': (256, 512, 1024, 2048),
+}
+
+
+class ResNetBranch(nn.Module):
+    """ResNet stem + layer1..layer4, keeping the stage feature maps.
+
+    For a 256x256 input the stage grids are 64x64, 32x32, 16x16 and 8x8.
+    The stage channels depend on ``arch`` (ResNet18: 64/128/256/512;
+    ResNet50: 256/512/1024/2048).  ``get_stage(i, x)`` runs one stage so the
+    encoder can interleave the CNN and ViT branches.
+    """
+
+    def __init__(self, arch: str = 'resnet18', pretrained: bool = True) -> None:
+        super().__init__()
+        if arch not in RESNET_STAGE_CHANNELS:
+            raise ValueError(f'Unsupported CNN backbone {arch!r}; '
+                             f'choose from {sorted(RESNET_STAGE_CHANNELS)}')
+        if arch == 'resnet18':
+            if resnet18 is None:
+                raise ImportError('torchvision is required for the ResNet18 '
+                                  'CNN branch')
+            weights = ResNet18_Weights.IMAGENET1K_V1 if pretrained else None
+            backbone = resnet18(weights=weights)
+        else:
+            if resnet50 is None:
+                raise ImportError('torchvision is required for the ResNet50 '
+                                  'CNN branch')
+            weights = ResNet50_Weights.IMAGENET1K_V2 if pretrained else None
+            backbone = resnet50(weights=weights)
+        self.arch = arch
+        self.stem = nn.Sequential(backbone.conv1, backbone.bn1,
+                                  backbone.relu, backbone.maxpool)
+        self.layer1 = backbone.layer1
+        self.layer2 = backbone.layer2
+        self.layer3 = backbone.layer3
+        self.layer4 = backbone.layer4
+        self.stage_channels = RESNET_STAGE_CHANNELS[arch]
+
+    def get_stage(self, stage: int, x: torch.Tensor) -> torch.Tensor:
+        return getattr(self, f'layer{stage + 1}')(x)
+
+    def forward(self, x: torch.Tensor):
+        if x.size(1) == 1:
+            x = x.repeat(1, 3, 1, 1)
+        x = self.stem(x)
+        outputs = []
+        for stage in range(4):
+            x = self.get_stage(stage, x)
+            outputs.append(x)
+        return outputs
+
+
+# ============================================================
+# Reshape Module (RM), Channel-Spatial Filter Module (CSFM)
+# and Cross Attention Module (CAM)
+# ============================================================
+
+def _resnet_stage_sizes(image_size: int) -> Tuple[int, int, int, int]:
+    """ResNet stage grids for a square input (256 -> 64/32/16/8)."""
+    base = image_size // 4  # stem: stride-2 conv + stride-2 maxpool
+    return base, base // 2, base // 4, base // 8
+
+
+class ReshapeModule(nn.Module):
+    """RM: channel projection followed by spatial resize.
+
+    V_re: (B, D, N/P, N/P) -> (B, C, H, W)
+    C_re: (B, C, H, W)      -> (B, D, N/P, N/P)
+    Upsampling uses one transposed convolution with kernel=stride=scale;
+    downsampling uses average pooling; equal sizes use identity.
+    """
+
+    def __init__(self, in_channels: int, out_channels: int,
+                 in_size: int, out_size: int) -> None:
+        super().__init__()
+        self.proj = nn.Conv2d(in_channels, out_channels, kernel_size=1, bias=False)
+        if out_size > in_size:
+            scale = out_size // in_size
+            if scale * in_size != out_size:
+                raise ValueError(f'Cannot upsample {in_size} -> {out_size}')
+            self.resize = nn.ConvTranspose2d(out_channels, out_channels,
+                                             kernel_size=scale, stride=scale,
+                                             bias=False)
+        elif out_size < in_size:
+            scale = in_size // out_size
+            if scale * out_size != in_size:
+                raise ValueError(f'Cannot downsample {in_size} -> {out_size}')
+            self.resize = nn.AvgPool2d(kernel_size=scale, stride=scale)
+        else:
+            self.resize = nn.Identity()
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.resize(self.proj(x))
+
+
+class SEBlock(nn.Module):
+    """Squeeze-and-excitation with reduction ratio 8."""
+
+    def __init__(self, channels: int, reduction: int = 8) -> None:
+        super().__init__()
+        hidden = max(channels // reduction, 1)
+        self.fc1 = nn.Conv2d(channels, hidden, kernel_size=1)
+        self.fc2 = nn.Conv2d(hidden, channels, kernel_size=1)
+        self.act = nn.ReLU(inplace=True)
+        self.sigmoid = nn.Sigmoid()
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        s = F.adaptive_avg_pool2d(x, 1)
+        s = self.sigmoid(self.fc2(self.act(self.fc1(s))))
+        return x * s
+
+
+class ViTFilter(nn.Module):
+    """CSFM ViT filter: DW conv (s=1, p=0) -> SE(r=8) -> PW conv."""
+
+    def __init__(self, channels: int, reduction: int = 8,
+                 kernel_size: int = 1) -> None:
+        super().__init__()
+        self.dw = nn.Conv2d(channels, channels, kernel_size=kernel_size,
+                            stride=1, padding=kernel_size // 2,
+                            groups=channels, bias=False)
+        self.se = SEBlock(channels, reduction=reduction)
+        self.pw = nn.Conv2d(channels, channels, kernel_size=1, bias=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.pw(self.se(self.dw(x)))
+
+
+class ChannelAttention(nn.Module):
+    """CBAM channel attention (shared MLP, reduction ratio 8)."""
+
+    def __init__(self, channels: int, reduction: int = 8) -> None:
+        super().__init__()
+        hidden = max(channels // reduction, 1)
+        self.mlp = nn.Sequential(
+            nn.Conv2d(channels, hidden, kernel_size=1, bias=True),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(hidden, channels, kernel_size=1, bias=True),
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        avg = self.mlp(F.adaptive_avg_pool2d(x, 1))
+        # Global max via max_pool2d: its CUDA backward is deterministic,
+        # unlike adaptive_max_pool2d_backward under strict determinism.
+        mx = self.mlp(F.max_pool2d(x, kernel_size=(x.size(2), x.size(3))))
+        return x * torch.sigmoid(avg + mx)
+
+
+class SpatialAttention(nn.Module):
+    """CBAM spatial attention (7x7 conv over channel avg+max)."""
+
+    def __init__(self, kernel_size: int = 7) -> None:
+        super().__init__()
+        self.conv = nn.Conv2d(2, 1, kernel_size=kernel_size,
+                              padding=kernel_size // 2, bias=False)
+        self.sigmoid = nn.Sigmoid()
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        avg = torch.mean(x, dim=1, keepdim=True)
+        mx = torch.amax(x, dim=1, keepdim=True)
+        return x * self.sigmoid(self.conv(torch.cat([avg, mx], dim=1)))
+
+
+class CBAM(nn.Module):
+    """CBAM: channel attention followed by spatial attention."""
+
+    def __init__(self, channels: int, reduction: int = 8,
+                 spatial_kernel: int = 7) -> None:
+        super().__init__()
+        self.channel = ChannelAttention(channels, reduction=reduction)
+        self.spatial = SpatialAttention(kernel_size=spatial_kernel)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.spatial(self.channel(x))
+
+
+class CSFM(nn.Module):
+    """Channel-Spatial Filter Module (filter only).
+
+    CAM adds the residual only on the ViT side: ``V_fil = V + Filter_V(V)``.
+    The CNN side is the pure CBAM output: ``C_fil = CBAM(C)``.
+    """
+
+    def __init__(self, channels: int, mode: str = 'vit',
+                 reduction: int = 8, kernel_size: int = 1,
+                 spatial_kernel: int = 7) -> None:
+        super().__init__()
+        if mode == 'vit':
+            self.filter = ViTFilter(channels, reduction=reduction,
+                                    kernel_size=kernel_size)
+        elif mode == 'cnn':
+            self.filter = CBAM(channels, reduction=reduction,
+                               spatial_kernel=spatial_kernel)
+        else:
+            raise ValueError(f"CSFM mode must be 'vit' or 'cnn', got {mode!r}")
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.filter(x)
+
+
+class AttentionGate(nn.Module):
+    """Additive attention gate (Oktay et al. 2018).
+
+    ``x`` is the skip signal and ``g`` the gating signal:
+        x' = x * sigmoid(psi(ReLU(W_x(x) + W_g(g))))
+    """
+
+    def __init__(self, channels: int,
+                 inter_channels: Optional[int] = None) -> None:
+        super().__init__()
+        inter = channels if inter_channels is None else int(inter_channels)
+        self.W_x = nn.Conv2d(channels, inter, kernel_size=1, bias=True)
+        self.W_g = nn.Conv2d(channels, inter, kernel_size=1, bias=True)
+        self.psi = nn.Conv2d(inter, 1, kernel_size=1, bias=True)
+        self.relu = nn.ReLU(inplace=True)
+        self.sigmoid = nn.Sigmoid()
+
+    def forward(self, x: torch.Tensor, g: torch.Tensor) -> torch.Tensor:
+        q = self.psi(self.relu(self.W_x(x) + self.W_g(g)))
+        return x * self.sigmoid(q)
+
+
+class CrossAttention(nn.Module):
+    """Multi-head scaled dot-product cross-attention (no dropout)."""
+
+    def __init__(self, dim: int, num_heads: int = 12) -> None:
+        super().__init__()
+        if dim % num_heads != 0:
+            raise ValueError(f'dim={dim} is not divisible by num_heads={num_heads}')
+        self.num_heads = num_heads
+        self.head_dim = dim // num_heads
+        self.scale = self.head_dim ** -0.5
+        self.q_proj = nn.Linear(dim, dim)
+        self.k_proj = nn.Linear(dim, dim)
+        self.v_proj = nn.Linear(dim, dim)
+        self.out_proj = nn.Linear(dim, dim)
+
+    def forward(self, q: torch.Tensor, kv: torch.Tensor) -> torch.Tensor:
+        b, n, d = q.shape
+        m = kv.shape[1]
+        q = self.q_proj(q).reshape(b, n, self.num_heads, self.head_dim).transpose(1, 2)
+        k = self.k_proj(kv).reshape(b, m, self.num_heads, self.head_dim).transpose(1, 2)
+        v = self.v_proj(kv).reshape(b, m, self.num_heads, self.head_dim).transpose(1, 2)
+        attn = (q * self.scale) @ k.transpose(-2, -1)
+        attn = attn.softmax(dim=-1)
+        out = (attn @ v).transpose(1, 2).reshape(b, n, d)
+        return self.out_proj(out)
+
+
+class CAM(nn.Module):
+    """Cross Attention Module between one ViT block and one CNN stage.
+
+    Inputs:
+        v: (B, Hv, Wv, D) ViT feature
+        c: (B, C, Hc, Wc) CNN feature
+
+    Returns:
+        v_next: (B, Hv, Wv, D)
+        c_next: (B, C, Hc, Wc)
+    """
+
+    def __init__(self, vit_dim: int, cnn_dim: int,
+                 vit_size: int, cnn_size: int,
+                 ca_heads: int = 12, ffn_ratio: float = 4.0,
+                 se_reduction: int = 8, cbam_reduction: int = 8,
+                 cbam_spatial_kernel: int = 7,
+                 gate_inter_channels: Optional[int] = None,
+                 use_csfm_v: bool = True,
+                 use_csfm_c: bool = True,
+                 use_gate: bool = True) -> None:
+        super().__init__()
+        self.use_csfm_v = bool(use_csfm_v)
+        self.use_csfm_c = bool(use_csfm_c)
+        self.use_gate = bool(use_gate)
+        self.csfm_v = (CSFM(vit_dim, mode='vit', reduction=se_reduction)
+                       if self.use_csfm_v else None)
+        self.csfm_c = (CSFM(cnn_dim, mode='cnn', reduction=cbam_reduction,
+                            spatial_kernel=cbam_spatial_kernel)
+                       if self.use_csfm_c else None)
+        self.rm_v = ReshapeModule(vit_dim, cnn_dim, vit_size, cnn_size)
+        self.rm_c = ReshapeModule(cnn_dim, vit_dim, cnn_size, vit_size)
+        self.cross_attn = CrossAttention(vit_dim, num_heads=ca_heads)
+        self.ffn = MLPBlock(vit_dim, int(vit_dim * ffn_ratio), nn.GELU)
+        self.gate = (AttentionGate(cnn_dim, inter_channels=gate_inter_channels)
+                     if self.use_gate else None)
+
+    def forward(self, v: torch.Tensor, c: torch.Tensor):
+        # V_fil = V + Filter_V(V); C_fil = CBAM(C) with no residual.
+        v2d = v.permute(0, 3, 1, 2).contiguous()
+        v_fil = v2d + self.csfm_v(v2d) if self.csfm_v is not None else v2d
+        c_fil = self.csfm_c(c) if self.csfm_c is not None else c
+
+        # RM after filtering: V_fil_re in CNN space, C_fil_re in ViT space.
+        v_fil_re = self.rm_v(v_fil)                  # (B, C, Hc, Wc)
+        c_fil_re = self.rm_c(c_fil)                  # (B, D, Hv, Wv)
+
+        b, d, hv, wv = c_fil_re.shape
+        q = v_fil.flatten(2).transpose(1, 2)         # (B, Hv*Wv, D)
+        kv = c_fil_re.flatten(2).transpose(1, 2)     # (B, Hv*Wv, D)
+        v_next = q + self.ffn(self.cross_attn(q, kv))
+        v_next = (v_next.transpose(1, 2).reshape(b, d, hv, wv)
+                  .permute(0, 2, 3, 1).contiguous())
+
+        c_next = (self.gate(c_fil, v_fil_re)
+                  if self.gate is not None else c_fil)
+        return v_next, c_next
+
+
+class LFM(nn.Module):
+    """Last Fusion Module (LFM).
+
+    Inputs:
+        v: (B, Hv, Wv, D) output of SAM block 12
+        c: (B, C, Hc, Wc) output of CNN block 4 after CAM4
+
+    Procedure:
+        V_fil     = V + Filter_V(V)          # CSFM ViT filter, residual
+        C_fil_re  = RM(Filter_C(C))          # CSFM CNN filter, no residual
+        output     = FFN(V_fil + C_fil_re)   # 768 -> 3072 -> 768, GELU
+
+    The output replaces V before the SAM neck.
+    """
+
+    def __init__(self, vit_dim: int, cnn_dim: int,
+                 vit_size: int, cnn_size: int,
+                 ffn_ratio: float = 4.0,
+                 se_reduction: int = 8, cbam_reduction: int = 8,
+                 cbam_spatial_kernel: int = 7,
+                 use_csfm_v: bool = True,
+                 use_csfm_c: bool = True) -> None:
+        super().__init__()
+        self.use_csfm_v = bool(use_csfm_v)
+        self.use_csfm_c = bool(use_csfm_c)
+        self.csfm_v = (CSFM(vit_dim, mode='vit', reduction=se_reduction)
+                       if self.use_csfm_v else None)
+        self.csfm_c = (CSFM(cnn_dim, mode='cnn', reduction=cbam_reduction,
+                            spatial_kernel=cbam_spatial_kernel)
+                       if self.use_csfm_c else None)
+        self.rm_c = ReshapeModule(cnn_dim, vit_dim, cnn_size, vit_size)
+        self.ffn = MLPBlock(vit_dim, int(vit_dim * ffn_ratio), nn.GELU)
+
+    def forward(self, v: torch.Tensor, c: torch.Tensor) -> torch.Tensor:
+        v2d = v.permute(0, 3, 1, 2).contiguous()
+        v_fil = v2d + self.csfm_v(v2d) if self.csfm_v is not None else v2d
+        c_fil = self.csfm_c(c) if self.csfm_c is not None else c
+        c_fil_re = self.rm_c(c_fil)                  # (B, D, Hv, Wv)
+        fused = v_fil + c_fil_re
+        b, d, hv, wv = fused.shape
+        out = self.ffn(fused.flatten(2).transpose(1, 2))
+        return (out.transpose(1, 2).reshape(b, d, hv, wv)
+                .permute(0, 2, 3, 1).contiguous())
+
+
 class ImageEncoderViT(nn.Module):
     def __init__(self, img_size: int = 1024, patch_size: int = 16, in_chans: int = 3,
                  embed_dim: int = 768, depth: int = 12, num_heads: int = 12,
@@ -193,16 +595,115 @@ class ImageEncoderViT(nn.Module):
                  norm_layer: Type[nn.Module] = nn.LayerNorm, act_layer: Type[nn.Module] = nn.GELU,
                  use_abs_pos: bool = True, use_rel_pos: bool = False,
                  rel_pos_zero_init: bool = True, window_size: int = 0,
-                 global_attn_indexes: Tuple[int, ...] = ()) -> None:
+                 global_attn_indexes: Tuple[int, ...] = (),
+                 cnn_pretrained: bool = True,
+                 cnn_backbone: str = 'resnet18',
+                 fusion_blocks: Tuple[int, ...] = (1, 4, 7, 10),
+                 ca_heads: int = 12, ffn_ratio: float = 4.0,
+                 se_reduction: int = 8, cbam_reduction: int = 8,
+                 cbam_spatial_kernel: int = 7,
+                 attention_gate_channels: Optional[int] = None,
+                 use_cnn: bool = True,
+                 use_cam: bool = True,
+                 use_lfm: bool = True,
+                 use_gate: bool = True,
+                 cam_use_csfm_v: bool = True,
+                 cam_use_csfm_c: bool = True,
+                 lfm_use_csfm_v: bool = True,
+                 lfm_use_csfm_c: bool = True) -> None:
         super().__init__()
         self.img_size = img_size
+        self.patch_size = patch_size
+        self.embed_dim = embed_dim
+        self.vit_size = img_size // patch_size
+
+        # Tier-1 ablation switches. A0 is the only CNN-less path; the
+        # CNN-branch-without-CAM variant (A1) is intentionally removed.
+        use_cnn = bool(use_cnn)
+        use_cam = bool(use_cam)
+        use_lfm = bool(use_lfm)
+        use_gate = bool(use_gate)
+        if use_cnn and not use_cam:
+            raise ValueError('use_cnn=True requires use_cam=True '
+                             '(A1 is not part of the Tier-1 study)')
+        if use_lfm and not use_cam:
+            raise ValueError('use_lfm=True requires use_cam=True')
+        if not use_cnn:
+            use_cam = False
+        if not use_cam:
+            use_lfm = False
+            use_gate = False
+            cam_use_csfm_v = cam_use_csfm_c = False
+            lfm_use_csfm_v = lfm_use_csfm_c = False
+        if not use_lfm:
+            lfm_use_csfm_v = lfm_use_csfm_c = False
+        self.use_cnn = use_cnn
+        self.use_cam = use_cam
+        self.use_lfm = use_lfm
+        self.use_gate = use_gate
+        self.cnn_backbone = cnn_backbone
+
+        if cnn_backbone not in RESNET_STAGE_CHANNELS:
+            raise ValueError(f'Unsupported CNN backbone {cnn_backbone!r}; '
+                             f'choose from {sorted(RESNET_STAGE_CHANNELS)}')
+        cnn_channels = RESNET_STAGE_CHANNELS[cnn_backbone]
+
+        # Fusion points are 1-based SAM block numbers in the paper/config;
+        # store them as 0-based indices (paper 2/5/8/11 -> 1/4/7/10).
+        blocks = tuple(sorted(int(i) for i in fusion_blocks))
+        if len(set(blocks)) != len(blocks):
+            raise ValueError(f'fusion_blocks contains duplicates: {fusion_blocks!r}')
+        if len(blocks) > len(cnn_channels):
+            raise ValueError(f'At most {len(cnn_channels)} fusion points '
+                             f'are supported, got {blocks!r}')
+        for i in blocks:
+            if i < 0 or i >= depth:
+                raise ValueError(f'fusion block index {i} outside [0, {depth - 1}]')
+        if not use_cam:
+            blocks = ()
+        self.fusion_blocks = blocks
+        self.cnn_encoder = (ResNetBranch(cnn_backbone, pretrained=cnn_pretrained)
+                            if use_cnn else None)
+        self.fusion_stages = nn.ModuleList()
+        self.lfm = None
+        if use_cam:
+            cnn_sizes = _resnet_stage_sizes(img_size)
+            for stage in range(len(blocks)):
+                self.fusion_stages.append(CAM(
+                    vit_dim=embed_dim,
+                    cnn_dim=cnn_channels[stage],
+                    vit_size=self.vit_size,
+                    cnn_size=cnn_sizes[stage],
+                    ca_heads=ca_heads, ffn_ratio=ffn_ratio,
+                    se_reduction=se_reduction, cbam_reduction=cbam_reduction,
+                    cbam_spatial_kernel=cbam_spatial_kernel,
+                    gate_inter_channels=attention_gate_channels,
+                    use_csfm_v=cam_use_csfm_v,
+                    use_csfm_c=cam_use_csfm_c,
+                    use_gate=use_gate,
+                ))
+            if use_lfm:
+                last = len(blocks) - 1
+                self.lfm = LFM(
+                    vit_dim=embed_dim,
+                    cnn_dim=cnn_channels[last],
+                    vit_size=self.vit_size,
+                    cnn_size=cnn_sizes[last],
+                    ffn_ratio=ffn_ratio,
+                    se_reduction=se_reduction,
+                    cbam_reduction=cbam_reduction,
+                    cbam_spatial_kernel=cbam_spatial_kernel,
+                    use_csfm_v=lfm_use_csfm_v,
+                    use_csfm_c=lfm_use_csfm_c,
+                )
+
         self.patch_embed = PatchEmbed(kernel_size=(patch_size, patch_size),
                                       stride=(patch_size, patch_size),
                                       in_chans=in_chans, embed_dim=embed_dim)
         self.pos_embed = None
         if use_abs_pos:
             self.pos_embed = nn.Parameter(
-                torch.zeros(1, img_size // patch_size, img_size // patch_size, embed_dim)
+                torch.zeros(1, self.vit_size, self.vit_size, embed_dim)
             )
         self.blocks = nn.ModuleList()
         for i in range(depth):
@@ -210,7 +711,7 @@ class ImageEncoderViT(nn.Module):
                           qkv_bias=qkv_bias, norm_layer=norm_layer, act_layer=act_layer,
                           use_rel_pos=use_rel_pos, rel_pos_zero_init=rel_pos_zero_init,
                           window_size=window_size if i not in global_attn_indexes else 0,
-                          input_size=(img_size // patch_size, img_size // patch_size))
+                          input_size=(self.vit_size, self.vit_size))
             self.blocks.append(block)
         self.neck = nn.Sequential(
             nn.Conv2d(embed_dim, out_chans, kernel_size=1, bias=False),
@@ -219,12 +720,32 @@ class ImageEncoderViT(nn.Module):
             LayerNorm2d(out_chans),
         )
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x = self.patch_embed(x)
+    def forward(self, image: torch.Tensor) -> torch.Tensor:
+        # The CNN branch consumes the raw image; the ViT branch consumes patches.
+        if self.cnn_encoder is not None:
+            c = self.cnn_encoder.stem(image)
+
+        x = self.patch_embed(image)
         if self.pos_embed is not None:
             x = x + self.pos_embed
-        for blk in self.blocks:
-            x = blk(x)
+
+        if self.cnn_encoder is None:
+            for blk in self.blocks:
+                x = blk(x)
+        else:
+            fusion = set(self.fusion_blocks)
+            stage = 0
+            for i, blk in enumerate(self.blocks):
+                x = blk(x)
+                if i in fusion:
+                    # Run the paired CNN stage, then update both branches.
+                    c = self.cnn_encoder.get_stage(stage, c)
+                    x, c = self.fusion_stages[stage](x, c)
+                    stage += 1
+            # LFM: V is the final ViT output and C is CAM4's C_next.
+            if self.lfm is not None:
+                x = self.lfm(x, c)
+
         x = self.neck(x.permute(0, 3, 1, 2))
         return x
 
@@ -470,7 +991,8 @@ class MaskDecoder(nn.Module):
     def __init__(self, *, transformer_dim: int, transformer: nn.Module,
                  num_multimask_outputs: int = 3,
                  activation: Type[nn.Module] = nn.GELU,
-                 iou_head_depth: int = 3, iou_head_hidden_dim: int = 256) -> None:
+                 iou_head_depth: int = 3, iou_head_hidden_dim: int = 256,
+                 in_hw: int = 16, out_hw: int = 256) -> None:
         super().__init__()
         self.transformer_dim = transformer_dim
         self.transformer = transformer
@@ -478,16 +1000,44 @@ class MaskDecoder(nn.Module):
         self.iou_token = nn.Embedding(1, transformer_dim)
         self.num_mask_tokens = num_multimask_outputs
         self.mask_tokens = nn.Embedding(self.num_mask_tokens, transformer_dim)
-        self.output_upscaling = nn.Sequential(
-            nn.ConvTranspose2d(transformer_dim, transformer_dim // 4, kernel_size=2, stride=2),
-            LayerNorm2d(transformer_dim // 4),
-            activation(),
-            nn.ConvTranspose2d(transformer_dim // 4, transformer_dim // 8, kernel_size=2, stride=2),
-            activation(),
-        )
+
+        # Progressive upsampling (MA-SAM, Sec. 3.4): enough stride-2
+        # transposed convolutions to map the ViT grid (in_hw) to out_hw.
+        # For 256x256 input (16x16 grid) and out_hw=256 this is four stages
+        # 256 -> 64 -> 32 -> 16 -> 8, giving a 256x256 mask directly.
+        if out_hw < in_hw:
+            raise ValueError(f'out_hw={out_hw} must be >= in_hw={in_hw}')
+        ratio = out_hw // in_hw
+        if ratio * in_hw != out_hw or (ratio & (ratio - 1)) != 0:
+            raise ValueError(f'out_hw/in_hw must be a power of two, got '
+                             f'{in_hw} -> {out_hw}')
+        self.in_hw = in_hw
+        self.out_hw = out_hw
+        self.upsample_stages = ratio.bit_length() - 1
+
+        if self.upsample_stages == 0:
+            self.output_upscaling = nn.Identity()
+            final_channels = transformer_dim
+        else:
+            channels = [transformer_dim // (2 ** (i + 2))
+                        for i in range(self.upsample_stages)]
+            layers = []
+            c_in = transformer_dim
+            for i, c_out in enumerate(channels):
+                layers.append(nn.ConvTranspose2d(c_in, c_out,
+                                                 kernel_size=2, stride=2))
+                if i < self.upsample_stages - 1:
+                    layers.append(LayerNorm2d(c_out))
+                    layers.append(activation())
+                else:
+                    # MA-SAM: the last stage has the activation only.
+                    layers.append(activation())
+                c_in = c_out
+            self.output_upscaling = nn.Sequential(*layers)
+            final_channels = channels[-1]
+
         self.output_hypernetworks_mlps = nn.ModuleList([
-            
-            MLP(transformer_dim, transformer_dim, transformer_dim // 8, 3)
+            MLP(transformer_dim, transformer_dim, final_channels, 3)
             for i in range(self.num_mask_tokens)])
         self.iou_prediction_head = MLP(transformer_dim, iou_head_hidden_dim,
                                        self.num_mask_tokens, iou_head_depth)
@@ -554,10 +1104,11 @@ class _LoRA_qkv(nn.Module):
 
 
 class LoRA_Sam(nn.Module):
-    """SAM with LoRA (rank r) on the q/v projections of every ViT block.
+    """SAM + LoRA (rank r) with the trainable ResNet/CAM dual branch.
 
-    The pre-trained image encoder and prompt encoder stay frozen; the LoRA
-    matrices and the mask decoder are trained.
+    The pre-trained SAM image encoder and prompt encoder stay frozen.  LoRA
+    matrices, the mask decoder, the ResNet branch and all RM/CSFM/CAM
+    modules (``cnn_encoder.*`` and ``fusion_stages.*``) are trained.
     """
 
     def __init__(self, sam_model, r: int, lora_layer=None) -> None:
@@ -572,6 +1123,10 @@ class LoRA_Sam(nn.Module):
             param.requires_grad = False
         for param in sam_model.image_encoder.parameters():
             param.requires_grad = False
+        # The new dual-branch modules are trained jointly with LoRA.
+        for name, param in sam_model.image_encoder.named_parameters():
+            if name.startswith(('cnn_encoder.', 'fusion_stages.', 'lfm.')):
+                param.requires_grad = True
 
         for t_layer_i, blk in enumerate(sam_model.image_encoder.blocks):
             if t_layer_i not in self.lora_layer:
@@ -596,7 +1151,8 @@ class LoRA_Sam(nn.Module):
 
     @staticmethod
     def reset_A_parameters(w_A) -> None:
-        nn.init.kaiming_uniform_(w_A.weight, a=math.sqrt(5))
+        # Same LoRA initialisation as DSR-SAM2.
+        nn.init.orthogonal_(w_A.weight)
 
     @staticmethod
     def reset_B_parameters(w_B) -> None:
@@ -647,9 +1203,9 @@ class Sam(nn.Module):
             sparse_prompt_embeddings=sparse_embeddings,
             dense_prompt_embeddings=dense_embeddings,
             multimask_output=multimask_output)
-        masks = self.postprocess_masks(
-            low_res_masks, input_size=(image_size, image_size),
-            original_size=(image_size, image_size))
+        # The progressive upscaler already returns out_hw x out_hw masks
+        # (256x256 here), so postprocess_masks is intentionally bypassed.
+        masks = low_res_masks
         outputs = {
             'masks': masks,
             'iou_predictions': iou_predictions,
@@ -723,10 +1279,21 @@ def _load_from(sam, state_dict, image_size, vit_patch_size, encoder_global_attn_
     sam.load_state_dict(sam_dict)
 
 
-def _build_sam(image_size, num_classes, checkpoint=None, model_type='vit_h'):
+def _build_sam(image_size, num_classes, checkpoint=None, model_type='vit_h',
+               cnn_pretrained=True, cnn_backbone='resnet18',
+               out_hw=256, fusion_blocks=(1, 4, 7, 10),
+               ca_heads=12, ffn_ratio=4.0, se_reduction=8,
+               cbam_reduction=8, cbam_spatial_kernel=7,
+               attention_gate_channels=None,
+               use_cnn=True, use_cam=True, use_lfm=True, use_gate=True,
+               cam_use_csfm_v=True, cam_use_csfm_c=True,
+               lfm_use_csfm_v=True, lfm_use_csfm_c=True):
     prompt_embed_dim = 256
     vit_patch_size = 16
     image_embedding_size = image_size // vit_patch_size
+    if int(out_hw) != int(image_size):
+        raise ValueError(f'out_hw ({out_hw}) must equal image_size '
+                         f'({image_size}) because postprocess_masks is bypassed')
     cfg = dict(VIT_CONFIGS[model_type])
     sam = Sam(
         image_encoder=ImageEncoderViT(
@@ -737,6 +1304,17 @@ def _build_sam(image_size, num_classes, checkpoint=None, model_type='vit_h'):
             qkv_bias=True, use_rel_pos=True,
             global_attn_indexes=cfg['encoder_global_attn_indexes'],
             window_size=14, out_chans=prompt_embed_dim,
+            cnn_pretrained=cnn_pretrained,
+            cnn_backbone=cnn_backbone,
+            fusion_blocks=fusion_blocks,
+            ca_heads=ca_heads, ffn_ratio=ffn_ratio,
+            se_reduction=se_reduction, cbam_reduction=cbam_reduction,
+            cbam_spatial_kernel=cbam_spatial_kernel,
+            attention_gate_channels=attention_gate_channels,
+            use_cnn=use_cnn, use_cam=use_cam,
+            use_lfm=use_lfm, use_gate=use_gate,
+            cam_use_csfm_v=cam_use_csfm_v, cam_use_csfm_c=cam_use_csfm_c,
+            lfm_use_csfm_v=lfm_use_csfm_v, lfm_use_csfm_c=lfm_use_csfm_c,
         ),
         prompt_encoder=PromptEncoder(
             embed_dim=prompt_embed_dim,
@@ -752,6 +1330,7 @@ def _build_sam(image_size, num_classes, checkpoint=None, model_type='vit_h'):
             ),
             transformer_dim=prompt_embed_dim,
             iou_head_depth=3, iou_head_hidden_dim=256,
+            in_hw=image_embedding_size, out_hw=out_hw,
         ),
         pixel_mean=[0.0, 0.0, 0.0],
         pixel_std=[1.0, 1.0, 1.0],
@@ -766,9 +1345,33 @@ def _build_sam(image_size, num_classes, checkpoint=None, model_type='vit_h'):
 
 
 def build_sam_novel1(checkpoint=None, model_type='vit_b', image_size=256,
-                     num_classes=1, rank=8):
-    """Build SAM + LoRA (rank 8) with a trainable mask decoder."""
+                     num_classes=1, rank=16, cnn_pretrained=True,
+                     cnn_backbone='resnet18', out_hw=256,
+                     fusion_blocks=(1, 4, 7, 10), ca_heads=12,
+                     ffn_ratio=4.0, se_reduction=8, cbam_reduction=8,
+                     cbam_spatial_kernel=7, attention_gate_channels=None,
+                     use_cnn=True, use_cam=True, use_lfm=True, use_gate=True,
+                     cam_use_csfm_v=True, cam_use_csfm_c=True,
+                     lfm_use_csfm_v=True, lfm_use_csfm_c=True):
+    """Build SAM + LoRA with the ResNet-CNN/CAM/LFM dual branch.
+
+    ``cnn_backbone`` is 'resnet18' (default) or 'resnet50'.  ``out_hw`` is
+    the mask-decoder output resolution; with image_size=256 and out_hw=256
+    the progressive upscaler uses four stages (MA-SAM style).
+    """
     assert model_type in VIT_CONFIGS
-    sam, _ = _build_sam(image_size=image_size, num_classes=num_classes,
-                        checkpoint=checkpoint, model_type=model_type)
+    sam, _ = _build_sam(
+        image_size=image_size, num_classes=num_classes,
+        checkpoint=checkpoint, model_type=model_type,
+        cnn_pretrained=cnn_pretrained, cnn_backbone=cnn_backbone,
+        out_hw=out_hw, fusion_blocks=fusion_blocks,
+        ca_heads=ca_heads, ffn_ratio=ffn_ratio,
+        se_reduction=se_reduction, cbam_reduction=cbam_reduction,
+        cbam_spatial_kernel=cbam_spatial_kernel,
+        attention_gate_channels=attention_gate_channels,
+        use_cnn=use_cnn, use_cam=use_cam,
+        use_lfm=use_lfm, use_gate=use_gate,
+        cam_use_csfm_v=cam_use_csfm_v, cam_use_csfm_c=cam_use_csfm_c,
+        lfm_use_csfm_v=lfm_use_csfm_v, lfm_use_csfm_c=lfm_use_csfm_c,
+    )
     return LoRA_Sam(sam, r=rank)

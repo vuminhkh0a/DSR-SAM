@@ -1,6 +1,8 @@
 """
-SAM + LoRA testing: evaluate on a held-out target domain with bounding-box
-prompts. Metrics follow the other DG methods.
+SAM-novel1 testing: evaluate one target domain with bounding-box prompts.
+
+``target_name == source_name`` is the in-domain run; the other targets are
+out-of-domain.  Metrics and result naming follow the other DG methods.
 """
 import numpy as np
 import torch
@@ -14,7 +16,7 @@ def test_sam_novel1_on_target(model, target_name, device, image_size, batch_size
                               num_workers, pin_memory, source_name,
                               model_type='vit_b', write_results=True,
                               weight_tag='best', prompt_method='gt',
-                              yolo_size='m'):
+                              yolo_size='m', model_tag='sam_novel1'):
     model.eval()
     loader = get_sam_novel1_target_loader(
         target_name, image_size, batch_size, num_workers, pin_memory,
@@ -51,7 +53,7 @@ def test_sam_novel1_on_target(model, target_name, device, image_size, batch_size
     avg_recall = running_recall / n * 100
     avg_hd95 = running_hd95 / n
 
-    name = (f'{model_type}_sam_novel1_s_{source_name}_t_{target_name}'
+    name = (f'{model_type}_{model_tag}_s_{source_name}_t_{target_name}'
             f'_{weight_tag}')
 
     print(f'[weight: {weight_tag}] Target {target_name} | Dice: {avg_dice:.2f} | '

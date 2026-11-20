@@ -23,7 +23,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_RESULTS = ROOT / 'logs_results' / 'results_yolo.json'
-DEFAULT_OUT = ROOT / 'result_yolo.tex'
+TEX_DIR = ROOT / 'tex'
+DEFAULT_OUT = TEX_DIR / 'result_yolo.tex'
+TEX_DIR.mkdir(parents=True, exist_ok=True)
 
 SIZES = ('n', 's', 'm', 'l', 'x')
 SEEDS = (42, 0, 100)

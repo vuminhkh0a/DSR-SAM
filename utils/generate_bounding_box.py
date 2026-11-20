@@ -56,7 +56,8 @@ def extract_boxes_from_mask(mask_path, image_size=256, tightness=0.1):
     return boxes
 
 
-def main(tightness=0.1, image_size=256, output_path='box_coords.json'):
+def main(tightness=0.1, image_size=256,
+         output_path=os.path.join('box_coords', 'box_coords.json')):
     result = {}
 
     otu2d_path = '/mnt/nvme0/home/utbt/KhoaVM/OTU-2D-Dataset/OTU_2D/'
@@ -108,6 +109,8 @@ def main(tightness=0.1, image_size=256, output_path='box_coords.json'):
         })
     result['OVATUS'] = ovatus_entries
 
+    out_dir = os.path.dirname(os.path.abspath(output_path))
+    os.makedirs(out_dir, exist_ok=True)
     with open(output_path, 'w') as f:
         json.dump(result, f, indent=2)
 
@@ -121,11 +124,15 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Extract SAM bounding boxes from ground-truth masks')
     parser.add_argument('--tightness', type=float, default=0.1, help='box area enlargement ratio (0.1 = 10% larger area)')
     parser.add_argument('--image_size', type=int, default=256, help='resized mask resolution (coordinates are in this space)')
-    parser.add_argument('--output', type=str, default='box_coords.json', help='output json path')
+    parser.add_argument(
+        '--output', type=str,
+        default=os.path.join('box_coords', 'box_coords.json'),
+        help='output json path')
     args = parser.parse_args()
     main(tightness=args.tightness, image_size=args.image_size, output_path=args.output)
 
 # Run command (from the y_DG folder):
-#   python generate_bounding_box.py
-#   python generate_bounding_box.py --tightness 0 --image_size 512
-#   python generate_bounding_box.py --tightness 0.2 --output box_coords_loose.json
+#   python -m utils.generate_bounding_box
+#   python -m utils.generate_bounding_box --tightness 0 --image_size 512
+#   python -m utils.generate_bounding_box --tightness 0.2 \
+#       --output box_coords/box_coords_loose.json

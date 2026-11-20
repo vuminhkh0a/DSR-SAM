@@ -1,0 +1,1153 @@
+[y_DG] CUDA_DEVICE=cuda:3 -> physical GPU 3 is exposed as logical cuda:0 (CUDA_VISIBLE_DEVICES=3,0).
+
+######################################################################
+# SAM-novel1 TIER-1 ABLATION STUDY (main_a)
+# grid mode : curated
+# cases     : 7 per training domain
+# sources   : ['OTU', 'OVATUS', 'USOVA']
+# seeds     : 100
+# epochs    : 5
+# weight    : weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+# results   : logs_results/results_sam_novel1_r18_r16_x16_ablation_seed100.json
+# tags      : A0_sam_lora, A2_cam, A3_full, A3_cam_no_csfm_v, A3_cam_no_csfm_c, A3_cam_no_csfm, A3_no_gate
+######################################################################
+
+======================================================================
+ABLATION CASE 01/07 [OTU]: A0_sam_lora
+  use_cnn=False use_cam=False use_lfm=False use_gate=False
+  CAM CSFM: V=False C=False
+  LFM CSFM: V=False C=False
+  Source: OTU | Targets: OTU, OVATUS, USOVA
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source train: 850
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source val: 150
+Epoch [1/5]
+  Train Loss: 0.8213 | CE: 0.3171 | Dice: 0.5042 | Val Loss: 0.1056 | Best Val Loss: 0.1056
+  Dice: 89.11  IoU: 81.22  Prec: 87.08  Rec: 92.57  HD95: 14.31
+  Lr: 0.000212
+  Time: 00:01:10 | Avg: 00:01:10 | Elapsed: 00:01:10 | Remaining: 00:04:41
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1056
+Epoch [2/5]
+  Train Loss: 0.1798 | CE: 0.0692 | Dice: 0.1107 | Val Loss: 0.1043 | Best Val Loss: 0.1043
+  Dice: 88.99  IoU: 81.18  Prec: 84.13  Rec: 96.06  HD95: 14.27
+  Lr: 0.000424
+  Time: 00:01:06 | Avg: 00:01:08 | Elapsed: 00:02:17 | Remaining: 00:03:25
+  >>> New Best Validation Loss | Previous: 0.1056 | Current : 0.1043
+Epoch [3/5]
+  Train Loss: 0.1428 | CE: 0.0535 | Dice: 0.0893 | Val Loss: 0.0771 | Best Val Loss: 0.0771
+  Dice: 92.02  IoU: 85.89  Prec: 90.84  Rec: 94.28  HD95: 10.02
+  Lr: 0.000500
+  Time: 00:01:06 | Avg: 00:01:07 | Elapsed: 00:03:23 | Remaining: 00:02:15
+  >>> New Best Validation Loss | Previous: 0.1043 | Current : 0.0771
+Epoch [4/5]
+  Train Loss: 0.1257 | CE: 0.0461 | Dice: 0.0796 | Val Loss: 0.0744 | Best Val Loss: 0.0744
+  Dice: 92.16  IoU: 86.25  Prec: 93.36  Rec: 91.93  HD95: 9.27
+  Lr: 0.000500
+  Time: 00:01:05 | Avg: 00:01:07 | Elapsed: 00:04:28 | Remaining: 00:01:07
+  >>> New Best Validation Loss | Previous: 0.0771 | Current : 0.0744
+Epoch [5/5]
+  Train Loss: 0.1096 | CE: 0.0399 | Dice: 0.0697 | Val Loss: 0.0727 | Best Val Loss: 0.0727
+  Dice: 92.37  IoU: 86.63  Prec: 93.87  Rec: 92.01  HD95: 9.32
+  Lr: 0.000500
+  Time: 00:01:06 | Avg: 00:01:07 | Elapsed: 00:05:35 | Remaining: 00:00:00
+  >>> New Best Validation Loss | Previous: 0.0744 | Current : 0.0727
+
+SAM-novel1 training complete. Best Val Loss: 0.0727
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 92.55 | IoU: 86.76 | Prec: 93.07 | Rec: 92.70 | HD95: 8.56
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A0_sam_lora_s_OTU_t_OTU_best | Dice: 92.55 | IoU: 86.76 | Prec: 93.07 | Rec: 92.70 | HD95: 8.56
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 94.30 | IoU: 89.36 | Prec: 96.68 | Rec: 92.25 | HD95: 11.37
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A0_sam_lora_s_OTU_t_OVATUS_best | Dice: 94.30 | IoU: 89.36 | Prec: 96.68 | Rec: 92.25 | HD95: 11.37
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 82.81 | IoU: 71.87 | Prec: 89.55 | Rec: 79.20 | HD95: 35.75
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A0_sam_lora_s_OTU_t_USOVA_best | Dice: 82.81 | IoU: 71.87 | Prec: 89.55 | Rec: 79.20 | HD95: 35.75
+
+======================================================================
+ABLATION CASE 02/07 [OTU]: A2_cam
+  use_cnn=True use_cam=True use_lfm=False use_gate=True
+  CAM CSFM: V=True C=True
+  LFM CSFM: V=False C=False
+  Source: OTU | Targets: OTU, OVATUS, USOVA
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source train: 850
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source val: 150
+Epoch [1/5]
+  Train Loss: 0.7729 | CE: 0.2835 | Dice: 0.4894 | Val Loss: 0.1054 | Best Val Loss: 0.1054
+  Dice: 88.99  IoU: 81.03  Prec: 88.32  Rec: 90.85  HD95: 14.40
+  Lr: 0.000212
+  Time: 00:01:31 | Avg: 00:01:31 | Elapsed: 00:01:31 | Remaining: 00:06:05
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1054
+Epoch [2/5]
+  Train Loss: 0.1782 | CE: 0.0675 | Dice: 0.1107 | Val Loss: 0.0990 | Best Val Loss: 0.0990
+  Dice: 89.89  IoU: 82.48  Prec: 89.52  Rec: 91.65  HD95: 13.65
+  Lr: 0.000424
+  Time: 00:01:32 | Avg: 00:01:31 | Elapsed: 00:03:03 | Remaining: 00:04:35
+  >>> New Best Validation Loss | Previous: 0.1054 | Current : 0.0990
+Epoch [3/5]
+  Train Loss: 0.1482 | CE: 0.0560 | Dice: 0.0921 | Val Loss: 0.0789 | Best Val Loss: 0.0789
+  Dice: 91.38  IoU: 85.08  Prec: 90.13  Rec: 93.91  HD95: 10.45
+  Lr: 0.000500
+  Time: 00:01:29 | Avg: 00:01:31 | Elapsed: 00:04:33 | Remaining: 00:03:02
+  >>> New Best Validation Loss | Previous: 0.0990 | Current : 0.0789
+Epoch [4/5]
+  Train Loss: 0.1187 | CE: 0.0438 | Dice: 0.0749 | Val Loss: 0.0754 | Best Val Loss: 0.0754
+  Dice: 92.21  IoU: 86.31  Prec: 93.59  Rec: 91.87  HD95: 9.72
+  Lr: 0.000500
+  Time: 00:01:30 | Avg: 00:01:30 | Elapsed: 00:06:03 | Remaining: 00:01:30
+  >>> New Best Validation Loss | Previous: 0.0789 | Current : 0.0754
+Epoch [5/5]
+  Train Loss: 0.0937 | CE: 0.0340 | Dice: 0.0597 | Val Loss: 0.0777 | Best Val Loss: 0.0754
+  Dice: 91.74  IoU: 85.56  Prec: 90.90  Rec: 93.78  HD95: 14.53
+  Lr: 0.000500
+  Time: 00:01:26 | Avg: 00:01:30 | Elapsed: 00:07:30 | Remaining: 00:00:00
+
+SAM-novel1 training complete. Best Val Loss: 0.0754
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 92.29 | IoU: 86.36 | Prec: 93.33 | Rec: 92.00 | HD95: 9.25
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A2_cam_s_OTU_t_OTU_best | Dice: 92.29 | IoU: 86.36 | Prec: 93.33 | Rec: 92.00 | HD95: 9.25
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 94.13 | IoU: 89.08 | Prec: 97.19 | Rec: 91.46 | HD95: 12.63
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A2_cam_s_OTU_t_OVATUS_best | Dice: 94.13 | IoU: 89.08 | Prec: 97.19 | Rec: 91.46 | HD95: 12.63
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 83.12 | IoU: 72.60 | Prec: 87.00 | Rec: 80.98 | HD95: 32.13
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A2_cam_s_OTU_t_USOVA_best | Dice: 83.12 | IoU: 72.60 | Prec: 87.00 | Rec: 80.98 | HD95: 32.13
+
+======================================================================
+ABLATION CASE 03/07 [OTU]: A3_full
+  use_cnn=True use_cam=True use_lfm=True use_gate=True
+  CAM CSFM: V=True C=True
+  LFM CSFM: V=True C=True
+  Source: OTU | Targets: OTU, OVATUS, USOVA
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source train: 850
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source val: 150
+Epoch [1/5]
+  Train Loss: 0.7378 | CE: 0.2759 | Dice: 0.4619 | Val Loss: 0.1159 | Best Val Loss: 0.1159
+  Dice: 88.01  IoU: 79.41  Prec: 85.30  Rec: 92.31  HD95: 15.58
+  Lr: 0.000212
+  Time: 00:01:37 | Avg: 00:01:37 | Elapsed: 00:01:37 | Remaining: 00:06:31
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1159
+Epoch [2/5]
+  Train Loss: 0.1899 | CE: 0.0725 | Dice: 0.1174 | Val Loss: 0.0875 | Best Val Loss: 0.0875
+  Dice: 90.73  IoU: 83.81  Prec: 91.85  Rec: 90.69  HD95: 12.45
+  Lr: 0.000424
+  Time: 00:01:31 | Avg: 00:01:34 | Elapsed: 00:03:09 | Remaining: 00:04:44
+  >>> New Best Validation Loss | Previous: 0.1159 | Current : 0.0875
+Epoch [3/5]
+  Train Loss: 0.1520 | CE: 0.0577 | Dice: 0.0942 | Val Loss: 0.0899 | Best Val Loss: 0.0875
+  Dice: 90.21  IoU: 82.98  Prec: 86.75  Rec: 95.29  HD95: 13.65
+  Lr: 0.000500
+  Time: 00:01:32 | Avg: 00:01:34 | Elapsed: 00:04:42 | Remaining: 00:03:08
+Epoch [4/5]
+  Train Loss: 0.1178 | CE: 0.0431 | Dice: 0.0747 | Val Loss: 0.0759 | Best Val Loss: 0.0759
+  Dice: 91.94  IoU: 85.83  Prec: 91.02  Rec: 93.93  HD95: 10.21
+  Lr: 0.000500
+  Time: 00:01:32 | Avg: 00:01:33 | Elapsed: 00:06:14 | Remaining: 00:01:33
+  >>> New Best Validation Loss | Previous: 0.0875 | Current : 0.0759
+Epoch [5/5]
+  Train Loss: 0.0989 | CE: 0.0362 | Dice: 0.0627 | Val Loss: 0.0796 | Best Val Loss: 0.0759
+  Dice: 91.45  IoU: 85.17  Prec: 92.82  Rec: 91.28  HD95: 14.12
+  Lr: 0.000500
+  Time: 00:01:28 | Avg: 00:01:32 | Elapsed: 00:07:43 | Remaining: 00:00:00
+
+SAM-novel1 training complete. Best Val Loss: 0.0759
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 91.86 | IoU: 85.63 | Prec: 90.31 | Rec: 94.24 | HD95: 9.61
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_full_s_OTU_t_OTU_best | Dice: 91.86 | IoU: 85.63 | Prec: 90.31 | Rec: 94.24 | HD95: 9.61
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 94.69 | IoU: 90.03 | Prec: 95.46 | Rec: 94.10 | HD95: 11.92
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_full_s_OTU_t_OVATUS_best | Dice: 94.69 | IoU: 90.03 | Prec: 95.46 | Rec: 94.10 | HD95: 11.92
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 81.10 | IoU: 69.67 | Prec: 81.68 | Rec: 83.31 | HD95: 35.91
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_full_s_OTU_t_USOVA_best | Dice: 81.10 | IoU: 69.67 | Prec: 81.68 | Rec: 83.31 | HD95: 35.91
+
+======================================================================
+ABLATION CASE 04/07 [OTU]: A3_cam_no_csfm_v
+  use_cnn=True use_cam=True use_lfm=True use_gate=True
+  CAM CSFM: V=False C=True
+  LFM CSFM: V=True C=True
+  Source: OTU | Targets: OTU, OVATUS, USOVA
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source train: 850
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source val: 150
+Epoch [1/5]
+  Train Loss: 0.7293 | CE: 0.2632 | Dice: 0.4661 | Val Loss: 0.1242 | Best Val Loss: 0.1242
+  Dice: 86.63  IoU: 77.62  Prec: 82.26  Rec: 93.62  HD95: 21.38
+  Lr: 0.000212
+  Time: 00:01:31 | Avg: 00:01:31 | Elapsed: 00:01:31 | Remaining: 00:06:05
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1242
+Epoch [2/5]
+  Train Loss: 0.2028 | CE: 0.0768 | Dice: 0.1259 | Val Loss: 0.1150 | Best Val Loss: 0.1150
+  Dice: 88.20  IoU: 79.71  Prec: 85.43  Rec: 92.84  HD95: 16.24
+  Lr: 0.000424
+  Time: 00:01:32 | Avg: 00:01:31 | Elapsed: 00:03:03 | Remaining: 00:04:35
+  >>> New Best Validation Loss | Previous: 0.1242 | Current : 0.1150
+Epoch [3/5]
+  Train Loss: 0.1723 | CE: 0.0644 | Dice: 0.1079 | Val Loss: 0.0911 | Best Val Loss: 0.0911
+  Dice: 90.30  IoU: 83.04  Prec: 87.17  Rec: 94.83  HD95: 12.08
+  Lr: 0.000500
+  Time: 00:01:29 | Avg: 00:01:30 | Elapsed: 00:04:32 | Remaining: 00:03:01
+  >>> New Best Validation Loss | Previous: 0.1150 | Current : 0.0911
+Epoch [4/5]
+  Train Loss: 0.1335 | CE: 0.0480 | Dice: 0.0855 | Val Loss: 0.0779 | Best Val Loss: 0.0779
+  Dice: 91.68  IoU: 85.42  Prec: 93.00  Rec: 91.39  HD95: 11.78
+  Lr: 0.000500
+  Time: 00:01:30 | Avg: 00:01:30 | Elapsed: 00:06:03 | Remaining: 00:01:30
+  >>> New Best Validation Loss | Previous: 0.0911 | Current : 0.0779
+Epoch [5/5]
+  Train Loss: 0.1103 | CE: 0.0407 | Dice: 0.0696 | Val Loss: 0.0740 | Best Val Loss: 0.0740
+  Dice: 92.05  IoU: 86.00  Prec: 91.24  Rec: 93.93  HD95: 10.35
+  Lr: 0.000500
+  Time: 00:01:27 | Avg: 00:01:30 | Elapsed: 00:07:31 | Remaining: 00:00:00
+  >>> New Best Validation Loss | Previous: 0.0779 | Current : 0.0740
+
+SAM-novel1 training complete. Best Val Loss: 0.0740
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 91.66 | IoU: 85.33 | Prec: 90.43 | Rec: 93.80 | HD95: 9.55
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_v_s_OTU_t_OTU_best | Dice: 91.66 | IoU: 85.33 | Prec: 90.43 | Rec: 93.80 | HD95: 9.55
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 94.19 | IoU: 89.16 | Prec: 94.93 | Rec: 93.73 | HD95: 12.23
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_v_s_OTU_t_OVATUS_best | Dice: 94.19 | IoU: 89.16 | Prec: 94.93 | Rec: 93.73 | HD95: 12.23
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 82.29 | IoU: 71.18 | Prec: 85.87 | Rec: 80.40 | HD95: 38.81
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_v_s_OTU_t_USOVA_best | Dice: 82.29 | IoU: 71.18 | Prec: 85.87 | Rec: 80.40 | HD95: 38.81
+
+======================================================================
+ABLATION CASE 05/07 [OTU]: A3_cam_no_csfm_c
+  use_cnn=True use_cam=True use_lfm=True use_gate=True
+  CAM CSFM: V=True C=False
+  LFM CSFM: V=True C=True
+  Source: OTU | Targets: OTU, OVATUS, USOVA
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source train: 850
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source val: 150
+Epoch [1/5]
+  Train Loss: 0.7925 | CE: 0.2969 | Dice: 0.4956 | Val Loss: 0.1132 | Best Val Loss: 0.1132
+  Dice: 88.17  IoU: 79.62  Prec: 84.38  Rec: 93.85  HD95: 13.86
+  Lr: 0.000212
+  Time: 00:01:35 | Avg: 00:01:35 | Elapsed: 00:01:35 | Remaining: 00:06:23
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1132
+Epoch [2/5]
+  Train Loss: 0.1846 | CE: 0.0702 | Dice: 0.1145 | Val Loss: 0.1276 | Best Val Loss: 0.1132
+  Dice: 86.99  IoU: 77.80  Prec: 80.09  Rec: 96.67  HD95: 16.86
+  Lr: 0.000424
+  Time: 00:01:30 | Avg: 00:01:33 | Elapsed: 00:03:06 | Remaining: 00:04:40
+Epoch [3/5]
+  Train Loss: 0.1911 | CE: 0.0749 | Dice: 0.1163 | Val Loss: 0.1319 | Best Val Loss: 0.1132
+  Dice: 85.97  IoU: 76.09  Prec: 80.42  Rec: 93.67  HD95: 16.64
+  Lr: 0.000500
+  Time: 00:01:29 | Avg: 00:01:32 | Elapsed: 00:04:36 | Remaining: 00:03:04
+Epoch [4/5]
+  Train Loss: 0.2129 | CE: 0.0825 | Dice: 0.1304 | Val Loss: 0.1056 | Best Val Loss: 0.1056
+  Dice: 88.94  IoU: 80.77  Prec: 85.73  Rec: 93.53  HD95: 13.50
+  Lr: 0.000500
+  Time: 00:01:31 | Avg: 00:01:31 | Elapsed: 00:06:07 | Remaining: 00:01:31
+  >>> New Best Validation Loss | Previous: 0.1132 | Current : 0.1056
+Epoch [5/5]
+  Train Loss: 0.1874 | CE: 0.0715 | Dice: 0.1159 | Val Loss: 0.0995 | Best Val Loss: 0.0995
+  Dice: 89.33  IoU: 81.44  Prec: 88.18  Rec: 91.64  HD95: 11.78
+  Lr: 0.000500
+  Time: 00:01:24 | Avg: 00:01:30 | Elapsed: 00:07:32 | Remaining: 00:00:00
+  >>> New Best Validation Loss | Previous: 0.1056 | Current : 0.0995
+
+SAM-novel1 training complete. Best Val Loss: 0.0995
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 89.52 | IoU: 81.62 | Prec: 87.19 | Rec: 92.73 | HD95: 11.73
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_c_s_OTU_t_OTU_best | Dice: 89.52 | IoU: 81.62 | Prec: 87.19 | Rec: 92.73 | HD95: 11.73
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 92.52 | IoU: 86.22 | Prec: 93.41 | Rec: 91.90 | HD95: 13.14
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_c_s_OTU_t_OVATUS_best | Dice: 92.52 | IoU: 86.22 | Prec: 93.41 | Rec: 91.90 | HD95: 13.14
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 82.41 | IoU: 70.93 | Prec: 82.05 | Rec: 84.64 | HD95: 33.19
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_c_s_OTU_t_USOVA_best | Dice: 82.41 | IoU: 70.93 | Prec: 82.05 | Rec: 84.64 | HD95: 33.19
+
+======================================================================
+ABLATION CASE 06/07 [OTU]: A3_cam_no_csfm
+  use_cnn=True use_cam=True use_lfm=True use_gate=True
+  CAM CSFM: V=False C=False
+  LFM CSFM: V=True C=True
+  Source: OTU | Targets: OTU, OVATUS, USOVA
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source train: 850
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source val: 150
+Epoch [1/5]
+  Train Loss: 0.8829 | CE: 0.3180 | Dice: 0.5649 | Val Loss: 0.1431 | Best Val Loss: 0.1431
+  Dice: 83.97  IoU: 73.48  Prec: 85.27  Rec: 84.16  HD95: 32.39
+  Lr: 0.000212
+  Time: 00:01:30 | Avg: 00:01:30 | Elapsed: 00:01:30 | Remaining: 00:06:02
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1431
+Epoch [2/5]
+  Train Loss: 0.2154 | CE: 0.0809 | Dice: 0.1345 | Val Loss: 0.1465 | Best Val Loss: 0.1431
+  Dice: 84.07  IoU: 73.94  Prec: 75.78  Rec: 97.20  HD95: 29.89
+  Lr: 0.000424
+  Time: 00:01:28 | Avg: 00:01:29 | Elapsed: 00:02:59 | Remaining: 00:04:29
+Epoch [3/5]
+  Train Loss: 0.1713 | CE: 0.0635 | Dice: 0.1078 | Val Loss: 0.1081 | Best Val Loss: 0.1081
+  Dice: 87.99  IoU: 79.47  Prec: 82.30  Rec: 96.15  HD95: 17.38
+  Lr: 0.000500
+  Time: 00:01:28 | Avg: 00:01:29 | Elapsed: 00:04:28 | Remaining: 00:02:58
+  >>> New Best Validation Loss | Previous: 0.1431 | Current : 0.1081
+Epoch [4/5]
+  Train Loss: 0.1454 | CE: 0.0530 | Dice: 0.0924 | Val Loss: 0.0910 | Best Val Loss: 0.0910
+  Dice: 90.15  IoU: 82.94  Prec: 95.38  Rec: 86.52  HD95: 12.81
+  Lr: 0.000500
+  Time: 00:01:27 | Avg: 00:01:28 | Elapsed: 00:05:55 | Remaining: 00:01:28
+  >>> New Best Validation Loss | Previous: 0.1081 | Current : 0.0910
+Epoch [5/5]
+  Train Loss: 0.1230 | CE: 0.0455 | Dice: 0.0774 | Val Loss: 0.0775 | Best Val Loss: 0.0775
+  Dice: 91.60  IoU: 85.25  Prec: 90.14  Rec: 94.28  HD95: 11.47
+  Lr: 0.000500
+  Time: 00:01:23 | Avg: 00:01:27 | Elapsed: 00:07:19 | Remaining: 00:00:00
+  >>> New Best Validation Loss | Previous: 0.0910 | Current : 0.0775
+
+SAM-novel1 training complete. Best Val Loss: 0.0775
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 91.44 | IoU: 85.00 | Prec: 89.61 | Rec: 94.11 | HD95: 10.72
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_s_OTU_t_OTU_best | Dice: 91.44 | IoU: 85.00 | Prec: 89.61 | Rec: 94.11 | HD95: 10.72
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 94.07 | IoU: 89.05 | Prec: 95.18 | Rec: 93.32 | HD95: 11.54
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_s_OTU_t_OVATUS_best | Dice: 94.07 | IoU: 89.05 | Prec: 95.18 | Rec: 93.32 | HD95: 11.54
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 82.69 | IoU: 71.55 | Prec: 84.65 | Rec: 83.12 | HD95: 36.01
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_s_OTU_t_USOVA_best | Dice: 82.69 | IoU: 71.55 | Prec: 84.65 | Rec: 83.12 | HD95: 36.01
+
+======================================================================
+ABLATION CASE 07/07 [OTU]: A3_no_gate
+  use_cnn=True use_cam=True use_lfm=True use_gate=False
+  CAM CSFM: V=True C=True
+  LFM CSFM: V=True C=True
+  Source: OTU | Targets: OTU, OVATUS, USOVA
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source train: 850
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source val: 150
+Epoch [1/5]
+  Train Loss: 0.8046 | CE: 0.2815 | Dice: 0.5231 | Val Loss: 0.1261 | Best Val Loss: 0.1261
+  Dice: 87.59  IoU: 78.90  Prec: 88.62  Rec: 88.26  HD95: 14.76
+  Lr: 0.000212
+  Time: 00:01:35 | Avg: 00:01:35 | Elapsed: 00:01:35 | Remaining: 00:06:23
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1261
+Epoch [2/5]
+  Train Loss: 0.1947 | CE: 0.0746 | Dice: 0.1201 | Val Loss: 0.1257 | Best Val Loss: 0.1257
+  Dice: 87.08  IoU: 78.06  Prec: 80.57  Rec: 96.34  HD95: 19.65
+  Lr: 0.000424
+  Time: 00:01:29 | Avg: 00:01:32 | Elapsed: 00:03:05 | Remaining: 00:04:37
+  >>> New Best Validation Loss | Previous: 0.1261 | Current : 0.1257
+Epoch [3/5]
+  Train Loss: 0.1578 | CE: 0.0593 | Dice: 0.0985 | Val Loss: 0.0846 | Best Val Loss: 0.0846
+  Dice: 90.94  IoU: 84.20  Prec: 89.38  Rec: 93.87  HD95: 11.19
+  Lr: 0.000500
+  Time: 00:01:30 | Avg: 00:01:31 | Elapsed: 00:04:35 | Remaining: 00:03:03
+  >>> New Best Validation Loss | Previous: 0.1257 | Current : 0.0846
+Epoch [4/5]
+  Train Loss: 0.1292 | CE: 0.0473 | Dice: 0.0819 | Val Loss: 0.0783 | Best Val Loss: 0.0783
+  Dice: 91.83  IoU: 85.63  Prec: 93.76  Rec: 90.94  HD95: 10.30
+  Lr: 0.000500
+  Time: 00:01:29 | Avg: 00:01:31 | Elapsed: 00:06:05 | Remaining: 00:01:31
+  >>> New Best Validation Loss | Previous: 0.0846 | Current : 0.0783
+Epoch [5/5]
+  Train Loss: 0.0977 | CE: 0.0351 | Dice: 0.0626 | Val Loss: 0.0763 | Best Val Loss: 0.0763
+  Dice: 91.74  IoU: 85.62  Prec: 91.68  Rec: 93.00  HD95: 12.38
+  Lr: 0.000500
+  Time: 00:01:23 | Avg: 00:01:29 | Elapsed: 00:07:28 | Remaining: 00:00:00
+  >>> New Best Validation Loss | Previous: 0.0783 | Current : 0.0763
+
+SAM-novel1 training complete. Best Val Loss: 0.0763
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 91.65 | IoU: 85.36 | Prec: 90.87 | Rec: 93.31 | HD95: 11.99
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_no_gate_s_OTU_t_OTU_best | Dice: 91.65 | IoU: 85.36 | Prec: 90.87 | Rec: 93.31 | HD95: 11.99
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 93.79 | IoU: 88.54 | Prec: 95.21 | Rec: 92.67 | HD95: 14.41
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_no_gate_s_OTU_t_OVATUS_best | Dice: 93.79 | IoU: 88.54 | Prec: 95.21 | Rec: 92.67 | HD95: 14.41
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 81.59 | IoU: 70.07 | Prec: 80.50 | Rec: 83.83 | HD95: 38.81
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_no_gate_s_OTU_t_USOVA_best | Dice: 81.59 | IoU: 70.07 | Prec: 80.50 | Rec: 83.83 | HD95: 38.81
+
+======================================================================
+ABLATION CASE 01/07 [OVATUS]: A0_sam_lora
+  use_cnn=False use_cam=False use_lfm=False use_gate=False
+  CAM CSFM: V=False C=False
+  LFM CSFM: V=False C=False
+  Source: OVATUS | Targets: OVATUS, OTU, USOVA
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source train: 899
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source val: 113
+Epoch [1/5]
+  Train Loss: 0.6885 | CE: 0.3252 | Dice: 0.3633 | Val Loss: 0.0848 | Best Val Loss: 0.0848
+  Dice: 93.34  IoU: 87.84  Prec: 94.22  Rec: 92.93  HD95: 11.11
+  Lr: 0.000224
+  Time: 00:01:08 | Avg: 00:01:08 | Elapsed: 00:01:08 | Remaining: 00:04:35
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.0848
+Epoch [2/5]
+  Train Loss: 0.1485 | CE: 0.0752 | Dice: 0.0734 | Val Loss: 0.0708 | Best Val Loss: 0.0708
+  Dice: 94.23  IoU: 89.46  Prec: 91.67  Rec: 97.40  HD95: 10.60
+  Lr: 0.000448
+  Time: 00:01:08 | Avg: 00:01:08 | Elapsed: 00:02:17 | Remaining: 00:03:25
+  >>> New Best Validation Loss | Previous: 0.0848 | Current : 0.0708
+Epoch [3/5]
+  Train Loss: 0.1185 | CE: 0.0579 | Dice: 0.0606 | Val Loss: 0.0790 | Best Val Loss: 0.0708
+  Dice: 93.48  IoU: 88.08  Prec: 97.36  Rec: 90.15  HD95: 11.20
+  Lr: 0.000500
+  Time: 00:01:08 | Avg: 00:01:08 | Elapsed: 00:03:25 | Remaining: 00:02:16
+Epoch [4/5]
+  Train Loss: 0.0992 | CE: 0.0487 | Dice: 0.0505 | Val Loss: 0.0544 | Best Val Loss: 0.0544
+  Dice: 95.31  IoU: 91.34  Prec: 96.89  Rec: 94.11  HD95: 7.89
+  Lr: 0.000500
+  Time: 00:01:09 | Avg: 00:01:08 | Elapsed: 00:04:34 | Remaining: 00:01:08
+  >>> New Best Validation Loss | Previous: 0.0708 | Current : 0.0544
+Epoch [5/5]
+  Train Loss: 0.0868 | CE: 0.0418 | Dice: 0.0449 | Val Loss: 0.0495 | Best Val Loss: 0.0495
+  Dice: 95.74  IoU: 92.16  Prec: 94.94  Rec: 96.89  HD95: 7.12
+  Lr: 0.000500
+  Time: 00:01:01 | Avg: 00:01:07 | Elapsed: 00:05:35 | Remaining: 00:00:00
+  >>> New Best Validation Loss | Previous: 0.0544 | Current : 0.0495
+
+SAM-novel1 training complete. Best Val Loss: 0.0495
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 96.14 | IoU: 92.64 | Prec: 95.45 | Rec: 96.93 | HD95: 6.46
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A0_sam_lora_s_OVATUS_t_OVATUS_best | Dice: 96.14 | IoU: 92.64 | Prec: 95.45 | Rec: 96.93 | HD95: 6.46
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 89.92 | IoU: 82.76 | Prec: 87.31 | Rec: 93.77 | HD95: 13.52
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A0_sam_lora_s_OVATUS_t_OTU_best | Dice: 89.92 | IoU: 82.76 | Prec: 87.31 | Rec: 93.77 | HD95: 13.52
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 81.15 | IoU: 70.08 | Prec: 85.58 | Rec: 78.59 | HD95: 38.14
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A0_sam_lora_s_OVATUS_t_USOVA_best | Dice: 81.15 | IoU: 70.08 | Prec: 85.58 | Rec: 78.59 | HD95: 38.14
+
+======================================================================
+ABLATION CASE 02/07 [OVATUS]: A2_cam
+  use_cnn=True use_cam=True use_lfm=False use_gate=True
+  CAM CSFM: V=True C=True
+  LFM CSFM: V=False C=False
+  Source: OVATUS | Targets: OVATUS, OTU, USOVA
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source train: 899
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source val: 113
+Epoch [1/5]
+  Train Loss: 0.6738 | CE: 0.3034 | Dice: 0.3704 | Val Loss: 0.1140 | Best Val Loss: 0.1140
+  Dice: 90.86  IoU: 83.75  Prec: 85.17  Rec: 98.07  HD95: 19.47
+  Lr: 0.000224
+  Time: 00:01:34 | Avg: 00:01:34 | Elapsed: 00:01:34 | Remaining: 00:06:16
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1140
+Epoch [2/5]
+  Train Loss: 0.1521 | CE: 0.0758 | Dice: 0.0763 | Val Loss: 0.0680 | Best Val Loss: 0.0680
+  Dice: 94.11  IoU: 89.21  Prec: 95.74  Rec: 92.91  HD95: 9.44
+  Lr: 0.000448
+  Time: 00:01:31 | Avg: 00:01:32 | Elapsed: 00:03:05 | Remaining: 00:04:38
+  >>> New Best Validation Loss | Previous: 0.1140 | Current : 0.0680
+Epoch [3/5]
+  Train Loss: 0.1109 | CE: 0.0535 | Dice: 0.0574 | Val Loss: 0.0715 | Best Val Loss: 0.0680
+  Dice: 93.98  IoU: 89.03  Prec: 98.16  Rec: 90.42  HD95: 9.62
+  Lr: 0.000500
+  Time: 00:01:30 | Avg: 00:01:32 | Elapsed: 00:04:36 | Remaining: 00:03:04
+Epoch [4/5]
+  Train Loss: 0.0879 | CE: 0.0425 | Dice: 0.0454 | Val Loss: 0.0507 | Best Val Loss: 0.0507
+  Dice: 95.64  IoU: 91.97  Prec: 95.28  Rec: 96.41  HD95: 7.88
+  Lr: 0.000500
+  Time: 00:01:32 | Avg: 00:01:32 | Elapsed: 00:06:09 | Remaining: 00:01:32
+  >>> New Best Validation Loss | Previous: 0.0680 | Current : 0.0507
+Epoch [5/5]
+  Train Loss: 0.0765 | CE: 0.0365 | Dice: 0.0400 | Val Loss: 0.0503 | Best Val Loss: 0.0503
+  Dice: 95.65  IoU: 92.03  Prec: 96.06  Rec: 95.64  HD95: 7.55
+  Lr: 0.000500
+  Time: 00:01:25 | Avg: 00:01:30 | Elapsed: 00:07:34 | Remaining: 00:00:00
+  >>> New Best Validation Loss | Previous: 0.0507 | Current : 0.0503
+
+SAM-novel1 training complete. Best Val Loss: 0.0503
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 96.27 | IoU: 92.87 | Prec: 96.73 | Rec: 95.91 | HD95: 7.28
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A2_cam_s_OVATUS_t_OVATUS_best | Dice: 96.27 | IoU: 92.87 | Prec: 96.73 | Rec: 95.91 | HD95: 7.28
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 88.26 | IoU: 80.81 | Prec: 85.90 | Rec: 92.23 | HD95: 25.34
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A2_cam_s_OVATUS_t_OTU_best | Dice: 88.26 | IoU: 80.81 | Prec: 85.90 | Rec: 92.23 | HD95: 25.34
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 81.23 | IoU: 69.86 | Prec: 84.73 | Rec: 79.48 | HD95: 40.47
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A2_cam_s_OVATUS_t_USOVA_best | Dice: 81.23 | IoU: 69.86 | Prec: 84.73 | Rec: 79.48 | HD95: 40.47
+
+======================================================================
+ABLATION CASE 03/07 [OVATUS]: A3_full
+  use_cnn=True use_cam=True use_lfm=True use_gate=True
+  CAM CSFM: V=True C=True
+  LFM CSFM: V=True C=True
+  Source: OVATUS | Targets: OVATUS, OTU, USOVA
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source train: 899
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source val: 113
+Epoch [1/5]
+  Train Loss: 0.6482 | CE: 0.2949 | Dice: 0.3533 | Val Loss: 0.0853 | Best Val Loss: 0.0853
+  Dice: 93.19  IoU: 87.63  Prec: 93.06  Rec: 93.84  HD95: 11.83
+  Lr: 0.000224
+  Time: 00:01:36 | Avg: 00:01:36 | Elapsed: 00:01:36 | Remaining: 00:06:24
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.0853
+Epoch [2/5]
+  Train Loss: 0.1508 | CE: 0.0760 | Dice: 0.0748 | Val Loss: 0.0798 | Best Val Loss: 0.0798
+  Dice: 93.37  IoU: 87.88  Prec: 91.47  Rec: 95.75  HD95: 12.54
+  Lr: 0.000448
+  Time: 00:01:36 | Avg: 00:01:36 | Elapsed: 00:03:12 | Remaining: 00:04:49
+  >>> New Best Validation Loss | Previous: 0.0853 | Current : 0.0798
+Epoch [3/5]
+  Train Loss: 0.1161 | CE: 0.0571 | Dice: 0.0589 | Val Loss: 0.0543 | Best Val Loss: 0.0543
+  Dice: 95.36  IoU: 91.45  Prec: 96.08  Rec: 94.98  HD95: 8.10
+  Lr: 0.000500
+  Time: 00:01:34 | Avg: 00:01:35 | Elapsed: 00:04:47 | Remaining: 00:03:11
+  >>> New Best Validation Loss | Previous: 0.0798 | Current : 0.0543
+Epoch [4/5]
+  Train Loss: 0.0868 | CE: 0.0420 | Dice: 0.0448 | Val Loss: 0.0501 | Best Val Loss: 0.0501
+  Dice: 95.72  IoU: 92.08  Prec: 95.61  Rec: 96.11  HD95: 7.70
+  Lr: 0.000500
+  Time: 00:01:36 | Avg: 00:01:35 | Elapsed: 00:06:23 | Remaining: 00:01:35
+  >>> New Best Validation Loss | Previous: 0.0543 | Current : 0.0501
+Epoch [5/5]
+  Train Loss: 0.0729 | CE: 0.0347 | Dice: 0.0382 | Val Loss: 0.0503 | Best Val Loss: 0.0501
+  Dice: 95.90  IoU: 92.48  Prec: 95.23  Rec: 96.98  HD95: 7.36
+  Lr: 0.000500
+  Time: 00:01:25 | Avg: 00:01:33 | Elapsed: 00:07:48 | Remaining: 00:00:00
+
+SAM-novel1 training complete. Best Val Loss: 0.0501
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 96.15 | IoU: 92.65 | Prec: 95.96 | Rec: 96.46 | HD95: 7.19
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_full_s_OVATUS_t_OVATUS_best | Dice: 96.15 | IoU: 92.65 | Prec: 95.96 | Rec: 96.46 | HD95: 7.19
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 89.24 | IoU: 81.93 | Prec: 89.23 | Rec: 90.82 | HD95: 15.12
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_full_s_OVATUS_t_OTU_best | Dice: 89.24 | IoU: 81.93 | Prec: 89.23 | Rec: 90.82 | HD95: 15.12
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 81.08 | IoU: 69.77 | Prec: 84.49 | Rec: 79.61 | HD95: 38.05
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_full_s_OVATUS_t_USOVA_best | Dice: 81.08 | IoU: 69.77 | Prec: 84.49 | Rec: 79.61 | HD95: 38.05
+
+======================================================================
+ABLATION CASE 04/07 [OVATUS]: A3_cam_no_csfm_v
+  use_cnn=True use_cam=True use_lfm=True use_gate=True
+  CAM CSFM: V=False C=True
+  LFM CSFM: V=True C=True
+  Source: OVATUS | Targets: OVATUS, OTU, USOVA
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source train: 899
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source val: 113
+Epoch [1/5]
+  Train Loss: 0.6213 | CE: 0.2746 | Dice: 0.3467 | Val Loss: 0.1048 | Best Val Loss: 0.1048
+  Dice: 91.53  IoU: 84.88  Prec: 86.44  Rec: 97.91  HD95: 16.83
+  Lr: 0.000224
+  Time: 00:01:33 | Avg: 00:01:33 | Elapsed: 00:01:33 | Remaining: 00:06:13
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1048
+Epoch [2/5]
+  Train Loss: 0.1630 | CE: 0.0830 | Dice: 0.0801 | Val Loss: 0.0718 | Best Val Loss: 0.0718
+  Dice: 93.92  IoU: 88.86  Prec: 94.63  Rec: 93.51  HD95: 9.90
+  Lr: 0.000448
+  Time: 00:01:33 | Avg: 00:01:33 | Elapsed: 00:03:07 | Remaining: 00:04:40
+  >>> New Best Validation Loss | Previous: 0.1048 | Current : 0.0718
+Epoch [3/5]
+  Train Loss: 0.1282 | CE: 0.0620 | Dice: 0.0662 | Val Loss: 0.0560 | Best Val Loss: 0.0560
+  Dice: 95.10  IoU: 90.99  Prec: 94.86  Rec: 95.66  HD95: 8.06
+  Lr: 0.000500
+  Time: 00:01:32 | Avg: 00:01:33 | Elapsed: 00:04:39 | Remaining: 00:03:06
+  >>> New Best Validation Loss | Previous: 0.0718 | Current : 0.0560
+Epoch [4/5]
+  Train Loss: 0.1024 | CE: 0.0497 | Dice: 0.0527 | Val Loss: 0.0565 | Best Val Loss: 0.0560
+  Dice: 95.18  IoU: 91.11  Prec: 96.73  Rec: 93.99  HD95: 8.14
+  Lr: 0.000500
+  Time: 00:01:31 | Avg: 00:01:32 | Elapsed: 00:06:10 | Remaining: 00:01:32
+Epoch [5/5]
+  Train Loss: 0.0876 | CE: 0.0418 | Dice: 0.0458 | Val Loss: 0.0502 | Best Val Loss: 0.0502
+  Dice: 95.62  IoU: 91.93  Prec: 95.20  Rec: 96.41  HD95: 9.70
+  Lr: 0.000500
+  Time: 00:01:25 | Avg: 00:01:31 | Elapsed: 00:07:36 | Remaining: 00:00:00
+  >>> New Best Validation Loss | Previous: 0.0560 | Current : 0.0502
+
+SAM-novel1 training complete. Best Val Loss: 0.0502
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 96.20 | IoU: 92.74 | Prec: 96.06 | Rec: 96.45 | HD95: 6.79
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_v_s_OVATUS_t_OVATUS_best | Dice: 96.20 | IoU: 92.74 | Prec: 96.06 | Rec: 96.45 | HD95: 6.79
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 88.78 | IoU: 81.30 | Prec: 86.75 | Rec: 92.33 | HD95: 24.95
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_v_s_OVATUS_t_OTU_best | Dice: 88.78 | IoU: 81.30 | Prec: 86.75 | Rec: 92.33 | HD95: 24.95
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 83.34 | IoU: 72.88 | Prec: 84.96 | Rec: 83.36 | HD95: 33.35
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_v_s_OVATUS_t_USOVA_best | Dice: 83.34 | IoU: 72.88 | Prec: 84.96 | Rec: 83.36 | HD95: 33.35
+
+======================================================================
+ABLATION CASE 05/07 [OVATUS]: A3_cam_no_csfm_c
+  use_cnn=True use_cam=True use_lfm=True use_gate=True
+  CAM CSFM: V=True C=False
+  LFM CSFM: V=True C=True
+  Source: OVATUS | Targets: OVATUS, OTU, USOVA
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source train: 899
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source val: 113
+Epoch [1/5]
+  Train Loss: 0.6625 | CE: 0.2972 | Dice: 0.3653 | Val Loss: 0.1223 | Best Val Loss: 0.1223
+  Dice: 90.89  IoU: 83.75  Prec: 97.76  Rec: 85.43  HD95: 15.58
+  Lr: 0.000224
+  Time: 00:01:36 | Avg: 00:01:36 | Elapsed: 00:01:36 | Remaining: 00:06:26
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1223
+Epoch [2/5]
+  Train Loss: 0.1456 | CE: 0.0723 | Dice: 0.0733 | Val Loss: 0.0674 | Best Val Loss: 0.0674
+  Dice: 94.29  IoU: 89.54  Prec: 92.62  Rec: 96.36  HD95: 10.09
+  Lr: 0.000448
+  Time: 00:01:34 | Avg: 00:01:35 | Elapsed: 00:03:11 | Remaining: 00:04:46
+  >>> New Best Validation Loss | Previous: 0.1223 | Current : 0.0674
+Epoch [3/5]
+  Train Loss: 0.1153 | CE: 0.0558 | Dice: 0.0594 | Val Loss: 0.0585 | Best Val Loss: 0.0585
+  Dice: 94.99  IoU: 90.80  Prec: 96.60  Rec: 93.76  HD95: 8.59
+  Lr: 0.000500
+  Time: 00:01:33 | Avg: 00:01:34 | Elapsed: 00:04:44 | Remaining: 00:03:09
+  >>> New Best Validation Loss | Previous: 0.0674 | Current : 0.0585
+Epoch [4/5]
+  Train Loss: 0.0924 | CE: 0.0441 | Dice: 0.0483 | Val Loss: 0.0561 | Best Val Loss: 0.0561
+  Dice: 95.16  IoU: 91.15  Prec: 94.00  Rec: 96.87  HD95: 9.10
+  Lr: 0.000500
+  Time: 00:01:34 | Avg: 00:01:34 | Elapsed: 00:06:19 | Remaining: 00:01:34
+  >>> New Best Validation Loss | Previous: 0.0585 | Current : 0.0561
+Epoch [5/5]
+  Train Loss: 0.0791 | CE: 0.0374 | Dice: 0.0417 | Val Loss: 0.0532 | Best Val Loss: 0.0532
+  Dice: 95.44  IoU: 91.64  Prec: 94.20  Rec: 97.11  HD95: 9.01
+  Lr: 0.000500
+  Time: 00:01:25 | Avg: 00:01:32 | Elapsed: 00:07:44 | Remaining: 00:00:00
+  >>> New Best Validation Loss | Previous: 0.0561 | Current : 0.0532
+
+SAM-novel1 training complete. Best Val Loss: 0.0532
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 95.97 | IoU: 92.33 | Prec: 94.98 | Rec: 97.11 | HD95: 7.60
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_c_s_OVATUS_t_OVATUS_best | Dice: 95.97 | IoU: 92.33 | Prec: 94.98 | Rec: 97.11 | HD95: 7.60
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 87.18 | IoU: 79.13 | Prec: 82.16 | Rec: 94.73 | HD95: 25.15
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_c_s_OVATUS_t_OTU_best | Dice: 87.18 | IoU: 79.13 | Prec: 82.16 | Rec: 94.73 | HD95: 25.15
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 81.80 | IoU: 70.68 | Prec: 78.73 | Rec: 87.50 | HD95: 40.75
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_c_s_OVATUS_t_USOVA_best | Dice: 81.80 | IoU: 70.68 | Prec: 78.73 | Rec: 87.50 | HD95: 40.75
+
+======================================================================
+ABLATION CASE 06/07 [OVATUS]: A3_cam_no_csfm
+  use_cnn=True use_cam=True use_lfm=True use_gate=True
+  CAM CSFM: V=False C=False
+  LFM CSFM: V=True C=True
+  Source: OVATUS | Targets: OVATUS, OTU, USOVA
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source train: 899
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source val: 113
+Epoch [1/5]
+  Train Loss: 0.7439 | CE: 0.3330 | Dice: 0.4108 | Val Loss: 0.0948 | Best Val Loss: 0.0948
+  Dice: 92.42  IoU: 86.47  Prec: 93.99  Rec: 91.42  HD95: 14.40
+  Lr: 0.000224
+  Time: 00:01:33 | Avg: 00:01:33 | Elapsed: 00:01:33 | Remaining: 00:06:12
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.0948
+Epoch [2/5]
+  Train Loss: 0.1617 | CE: 0.0810 | Dice: 0.0807 | Val Loss: 0.0756 | Best Val Loss: 0.0756
+  Dice: 93.50  IoU: 88.18  Prec: 95.72  Rec: 91.87  HD95: 10.19
+  Lr: 0.000448
+  Time: 00:01:33 | Avg: 00:01:33 | Elapsed: 00:03:06 | Remaining: 00:04:40
+  >>> New Best Validation Loss | Previous: 0.0948 | Current : 0.0756
+Epoch [3/5]
+  Train Loss: 0.1272 | CE: 0.0619 | Dice: 0.0653 | Val Loss: 0.0717 | Best Val Loss: 0.0717
+  Dice: 93.76  IoU: 88.75  Prec: 92.79  Rec: 95.36  HD95: 13.86
+  Lr: 0.000500
+  Time: 00:01:33 | Avg: 00:01:33 | Elapsed: 00:04:40 | Remaining: 00:03:07
+  >>> New Best Validation Loss | Previous: 0.0756 | Current : 0.0717
+Epoch [4/5]
+  Train Loss: 0.1071 | CE: 0.0519 | Dice: 0.0553 | Val Loss: 0.0590 | Best Val Loss: 0.0590
+  Dice: 94.96  IoU: 90.83  Prec: 93.35  Rec: 97.23  HD95: 8.69
+  Lr: 0.000500
+  Time: 00:01:33 | Avg: 00:01:33 | Elapsed: 00:06:13 | Remaining: 00:01:33
+  >>> New Best Validation Loss | Previous: 0.0717 | Current : 0.0590
+Epoch [5/5]
+  Train Loss: 0.0899 | CE: 0.0432 | Dice: 0.0467 | Val Loss: 0.0503 | Best Val Loss: 0.0503
+  Dice: 95.67  IoU: 92.09  Prec: 95.87  Rec: 95.89  HD95: 7.22
+  Lr: 0.000500
+  Time: 00:01:22 | Avg: 00:01:31 | Elapsed: 00:07:36 | Remaining: 00:00:00
+  >>> New Best Validation Loss | Previous: 0.0590 | Current : 0.0503
+
+SAM-novel1 training complete. Best Val Loss: 0.0503
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 96.08 | IoU: 92.53 | Prec: 96.49 | Rec: 95.79 | HD95: 6.99
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_s_OVATUS_t_OVATUS_best | Dice: 96.08 | IoU: 92.53 | Prec: 96.49 | Rec: 95.79 | HD95: 6.99
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 89.02 | IoU: 81.66 | Prec: 87.32 | Rec: 92.03 | HD95: 16.90
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_s_OVATUS_t_OTU_best | Dice: 89.02 | IoU: 81.66 | Prec: 87.32 | Rec: 92.03 | HD95: 16.90
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 81.62 | IoU: 70.51 | Prec: 84.95 | Rec: 80.32 | HD95: 33.77
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_s_OVATUS_t_USOVA_best | Dice: 81.62 | IoU: 70.51 | Prec: 84.95 | Rec: 80.32 | HD95: 33.77
+
+======================================================================
+ABLATION CASE 07/07 [OVATUS]: A3_no_gate
+  use_cnn=True use_cam=True use_lfm=True use_gate=False
+  CAM CSFM: V=True C=True
+  LFM CSFM: V=True C=True
+  Source: OVATUS | Targets: OVATUS, OTU, USOVA
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source train: 899
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source val: 113
+Epoch [1/5]
+  Train Loss: 0.7067 | CE: 0.3122 | Dice: 0.3945 | Val Loss: 0.1051 | Best Val Loss: 0.1051
+  Dice: 91.80  IoU: 85.28  Prec: 87.46  Rec: 97.19  HD95: 17.04
+  Lr: 0.000224
+  Time: 00:01:31 | Avg: 00:01:31 | Elapsed: 00:01:31 | Remaining: 00:06:06
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1051
+Epoch [2/5]
+  Train Loss: 0.1586 | CE: 0.0805 | Dice: 0.0782 | Val Loss: 0.0642 | Best Val Loss: 0.0642
+  Dice: 94.56  IoU: 90.02  Prec: 92.66  Rec: 96.93  HD95: 10.44
+  Lr: 0.000448
+  Time: 00:01:34 | Avg: 00:01:32 | Elapsed: 00:03:05 | Remaining: 00:04:38
+  >>> New Best Validation Loss | Previous: 0.1051 | Current : 0.0642
+Epoch [3/5]
+  Train Loss: 0.1173 | CE: 0.0571 | Dice: 0.0603 | Val Loss: 0.0669 | Best Val Loss: 0.0642
+  Dice: 94.49  IoU: 89.90  Prec: 97.31  Rec: 92.13  HD95: 9.21
+  Lr: 0.000500
+  Time: 00:01:33 | Avg: 00:01:33 | Elapsed: 00:04:39 | Remaining: 00:03:06
+Epoch [4/5]
+  Train Loss: 0.0914 | CE: 0.0436 | Dice: 0.0478 | Val Loss: 0.0575 | Best Val Loss: 0.0575
+  Dice: 95.10  IoU: 91.00  Prec: 97.03  Rec: 93.62  HD95: 8.11
+  Lr: 0.000500
+  Time: 00:01:34 | Avg: 00:01:33 | Elapsed: 00:06:13 | Remaining: 00:01:33
+  >>> New Best Validation Loss | Previous: 0.0642 | Current : 0.0575
+Epoch [5/5]
+  Train Loss: 0.0815 | CE: 0.0389 | Dice: 0.0426 | Val Loss: 0.0524 | Best Val Loss: 0.0524
+  Dice: 95.57  IoU: 91.89  Prec: 95.56  Rec: 95.92  HD95: 8.21
+  Lr: 0.000500
+  Time: 00:01:23 | Avg: 00:01:31 | Elapsed: 00:07:36 | Remaining: 00:00:00
+  >>> New Best Validation Loss | Previous: 0.0575 | Current : 0.0524
+
+SAM-novel1 training complete. Best Val Loss: 0.0524
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 96.07 | IoU: 92.52 | Prec: 96.43 | Rec: 95.83 | HD95: 8.65
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_no_gate_s_OVATUS_t_OVATUS_best | Dice: 96.07 | IoU: 92.52 | Prec: 96.43 | Rec: 95.83 | HD95: 8.65
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 86.16 | IoU: 78.20 | Prec: 85.70 | Rec: 88.64 | HD95: 28.78
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_no_gate_s_OVATUS_t_OTU_best | Dice: 86.16 | IoU: 78.20 | Prec: 85.70 | Rec: 88.64 | HD95: 28.78
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 79.88 | IoU: 67.76 | Prec: 83.83 | Rec: 78.42 | HD95: 41.23
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_no_gate_s_OVATUS_t_USOVA_best | Dice: 79.88 | IoU: 67.76 | Prec: 83.83 | Rec: 78.42 | HD95: 41.23
+
+======================================================================
+ABLATION CASE 01/07 [USOVA]: A0_sam_lora
+  use_cnn=False use_cam=False use_lfm=False use_gate=False
+  CAM CSFM: V=False C=False
+  LFM CSFM: V=False C=False
+  Source: USOVA | Targets: USOVA, OTU, OVATUS
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source train: 2168
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source val: 356
+Epoch [1/5]
+  Train Loss: 0.4707 | CE: 0.2566 | Dice: 0.2140 | Val Loss: 0.2369 | Best Val Loss: 0.2369
+  Dice: 87.10  IoU: 78.06  Prec: 97.43  Rec: 79.35  HD95: 28.16
+  Lr: 0.000500
+  Time: 00:02:44 | Avg: 00:02:44 | Elapsed: 00:02:44 | Remaining: 00:10:58
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.2369
+Epoch [2/5]
+  Train Loss: 0.1660 | CE: 0.0869 | Dice: 0.0790 | Val Loss: 0.1634 | Best Val Loss: 0.1634
+  Dice: 92.06  IoU: 85.90  Prec: 95.64  Rec: 89.13  HD95: 18.55
+  Lr: 0.000500
+  Time: 00:02:42 | Avg: 00:02:43 | Elapsed: 00:05:26 | Remaining: 00:08:10
+  >>> New Best Validation Loss | Previous: 0.2369 | Current : 0.1634
+Epoch [3/5]
+  Train Loss: 0.1063 | CE: 0.0529 | Dice: 0.0534 | Val Loss: 0.1789 | Best Val Loss: 0.1634
+  Dice: 92.05  IoU: 85.99  Prec: 94.16  Rec: 90.44  HD95: 19.72
+  Lr: 0.000500
+  Time: 00:04:42 | Avg: 00:03:23 | Elapsed: 00:10:09 | Remaining: 00:06:46
+Epoch [4/5]
+  Train Loss: 0.0853 | CE: 0.0415 | Dice: 0.0438 | Val Loss: 0.1846 | Best Val Loss: 0.1634
+  Dice: 91.98  IoU: 85.87  Prec: 95.62  Rec: 89.05  HD95: 17.72
+  Lr: 0.000500
+  Time: 00:02:55 | Avg: 00:03:16 | Elapsed: 00:13:04 | Remaining: 00:03:16
+Epoch [5/5]
+  Train Loss: 0.0754 | CE: 0.0365 | Dice: 0.0388 | Val Loss: 0.2314 | Best Val Loss: 0.1634
+  Dice: 91.70  IoU: 85.47  Prec: 94.75  Rec: 89.29  HD95: 22.25
+  Lr: 0.000500
+  Time: 00:02:33 | Avg: 00:03:07 | Elapsed: 00:15:38 | Remaining: 00:00:00
+
+SAM-novel1 training complete. Best Val Loss: 0.1634
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 88.84 | IoU: 80.84 | Prec: 86.39 | Rec: 91.84 | HD95: 22.61
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A0_sam_lora_s_USOVA_t_USOVA_best | Dice: 88.84 | IoU: 80.84 | Prec: 86.39 | Rec: 91.84 | HD95: 22.61
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 84.66 | IoU: 74.23 | Prec: 81.81 | Rec: 89.31 | HD95: 19.76
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A0_sam_lora_s_USOVA_t_OTU_best | Dice: 84.66 | IoU: 74.23 | Prec: 81.81 | Rec: 89.31 | HD95: 19.76
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 90.63 | IoU: 83.01 | Prec: 90.65 | Rec: 91.08 | HD95: 14.35
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A0_sam_lora_s_USOVA_t_OVATUS_best | Dice: 90.63 | IoU: 83.01 | Prec: 90.65 | Rec: 91.08 | HD95: 14.35
+
+======================================================================
+ABLATION CASE 02/07 [USOVA]: A2_cam
+  use_cnn=True use_cam=True use_lfm=False use_gate=True
+  CAM CSFM: V=True C=True
+  LFM CSFM: V=False C=False
+  Source: USOVA | Targets: USOVA, OTU, OVATUS
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source train: 2168
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source val: 356
+Epoch [1/5]
+  Train Loss: 0.4710 | CE: 0.2535 | Dice: 0.2175 | Val Loss: 0.1476 | Best Val Loss: 0.1476
+  Dice: 92.26  IoU: 86.12  Prec: 92.40  Rec: 92.62  HD95: 21.92
+  Lr: 0.000500
+  Time: 00:03:36 | Avg: 00:03:36 | Elapsed: 00:03:36 | Remaining: 00:14:27
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1476
+Epoch [2/5]
+  Train Loss: 0.1481 | CE: 0.0760 | Dice: 0.0721 | Val Loss: 0.1964 | Best Val Loss: 0.1476
+  Dice: 91.52  IoU: 85.21  Prec: 95.49  Rec: 88.50  HD95: 18.69
+  Lr: 0.000500
+  Time: 00:03:35 | Avg: 00:03:36 | Elapsed: 00:07:12 | Remaining: 00:10:48
+Epoch [3/5]
+  Train Loss: 0.1007 | CE: 0.0492 | Dice: 0.0515 | Val Loss: 0.1876 | Best Val Loss: 0.1476
+  Dice: 91.66  IoU: 85.63  Prec: 94.62  Rec: 89.25  HD95: 20.61
+  Lr: 0.000500
+  Time: 00:03:35 | Avg: 00:03:35 | Elapsed: 00:10:47 | Remaining: 00:07:11
+Epoch [4/5]
+  Train Loss: 0.0792 | CE: 0.0379 | Dice: 0.0413 | Val Loss: 0.1930 | Best Val Loss: 0.1476
+  Dice: 91.48  IoU: 85.34  Prec: 96.05  Rec: 87.65  HD95: 19.62
+  Lr: 0.000500
+  Time: 00:03:34 | Avg: 00:03:35 | Elapsed: 00:14:21 | Remaining: 00:03:35
+Epoch [5/5]
+  Train Loss: 0.0735 | CE: 0.0351 | Dice: 0.0384 | Val Loss: 0.2032 | Best Val Loss: 0.1476
+  Dice: 92.24  IoU: 86.38  Prec: 94.97  Rec: 90.08  HD95: 19.18
+  Lr: 0.000500
+  Time: 00:03:26 | Avg: 00:03:33 | Elapsed: 00:17:48 | Remaining: 00:00:00
+
+SAM-novel1 training complete. Best Val Loss: 0.1476
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 87.73 | IoU: 79.06 | Prec: 83.46 | Rec: 93.17 | HD95: 25.54
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A2_cam_s_USOVA_t_USOVA_best | Dice: 87.73 | IoU: 79.06 | Prec: 83.46 | Rec: 93.17 | HD95: 25.54
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 81.97 | IoU: 70.40 | Prec: 76.67 | Rec: 90.14 | HD95: 21.55
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A2_cam_s_USOVA_t_OTU_best | Dice: 81.97 | IoU: 70.40 | Prec: 76.67 | Rec: 90.14 | HD95: 21.55
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 88.71 | IoU: 79.97 | Prec: 87.60 | Rec: 90.69 | HD95: 18.12
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A2_cam_s_USOVA_t_OVATUS_best | Dice: 88.71 | IoU: 79.97 | Prec: 87.60 | Rec: 90.69 | HD95: 18.12
+
+======================================================================
+ABLATION CASE 03/07 [USOVA]: A3_full
+  use_cnn=True use_cam=True use_lfm=True use_gate=True
+  CAM CSFM: V=True C=True
+  LFM CSFM: V=True C=True
+  Source: USOVA | Targets: USOVA, OTU, OVATUS
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source train: 2168
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source val: 356
+Epoch [1/5]
+  Train Loss: 0.4288 | CE: 0.2306 | Dice: 0.1982 | Val Loss: 0.2795 | Best Val Loss: 0.2795
+  Dice: 85.94  IoU: 76.95  Prec: 95.99  Rec: 79.67  HD95: 29.88
+  Lr: 0.000500
+  Time: 00:03:44 | Avg: 00:03:44 | Elapsed: 00:03:44 | Remaining: 00:14:58
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.2795
+Epoch [2/5]
+  Train Loss: 0.1423 | CE: 0.0726 | Dice: 0.0697 | Val Loss: 0.1842 | Best Val Loss: 0.1842
+  Dice: 91.87  IoU: 85.83  Prec: 94.00  Rec: 90.09  HD95: 22.02
+  Lr: 0.000500
+  Time: 00:03:43 | Avg: 00:03:43 | Elapsed: 00:07:27 | Remaining: 00:11:11
+  >>> New Best Validation Loss | Previous: 0.2795 | Current : 0.1842
+Epoch [3/5]
+  Train Loss: 0.0981 | CE: 0.0488 | Dice: 0.0493 | Val Loss: 0.1833 | Best Val Loss: 0.1833
+  Dice: 91.82  IoU: 86.07  Prec: 92.65  Rec: 91.24  HD95: 22.41
+  Lr: 0.000500
+  Time: 00:03:42 | Avg: 00:03:43 | Elapsed: 00:11:10 | Remaining: 00:07:27
+  >>> New Best Validation Loss | Previous: 0.1842 | Current : 0.1833
+Epoch [4/5]
+  Train Loss: 0.0747 | CE: 0.0354 | Dice: 0.0393 | Val Loss: 0.2001 | Best Val Loss: 0.1833
+  Dice: 91.66  IoU: 85.93  Prec: 95.39  Rec: 88.88  HD95: 19.66
+  Lr: 0.000500
+  Time: 00:03:41 | Avg: 00:03:43 | Elapsed: 00:14:52 | Remaining: 00:03:43
+Epoch [5/5]
+  Train Loss: 0.0655 | CE: 0.0311 | Dice: 0.0344 | Val Loss: 0.2301 | Best Val Loss: 0.1833
+  Dice: 91.75  IoU: 85.99  Prec: 94.08  Rec: 89.76  HD95: 20.27
+  Lr: 0.000500
+  Time: 00:03:33 | Avg: 00:03:41 | Elapsed: 00:18:25 | Remaining: 00:00:00
+
+SAM-novel1 training complete. Best Val Loss: 0.1833
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 88.67 | IoU: 80.65 | Prec: 83.18 | Rec: 95.94 | HD95: 25.11
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_full_s_USOVA_t_USOVA_best | Dice: 88.67 | IoU: 80.65 | Prec: 83.18 | Rec: 95.94 | HD95: 25.11
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 80.60 | IoU: 68.73 | Prec: 74.50 | Rec: 89.95 | HD95: 35.10
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_full_s_USOVA_t_OTU_best | Dice: 80.60 | IoU: 68.73 | Prec: 74.50 | Rec: 89.95 | HD95: 35.10
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 88.96 | IoU: 80.35 | Prec: 87.22 | Rec: 91.37 | HD95: 18.26
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_full_s_USOVA_t_OVATUS_best | Dice: 88.96 | IoU: 80.35 | Prec: 87.22 | Rec: 91.37 | HD95: 18.26
+
+======================================================================
+ABLATION CASE 04/07 [USOVA]: A3_cam_no_csfm_v
+  use_cnn=True use_cam=True use_lfm=True use_gate=True
+  CAM CSFM: V=False C=True
+  LFM CSFM: V=True C=True
+  Source: USOVA | Targets: USOVA, OTU, OVATUS
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source train: 2168
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source val: 356
+Epoch [1/5]
+  Train Loss: 0.4288 | CE: 0.2297 | Dice: 0.1991 | Val Loss: 0.1685 | Best Val Loss: 0.1685
+  Dice: 91.29  IoU: 84.86  Prec: 92.38  Rec: 90.85  HD95: 22.83
+  Lr: 0.000500
+  Time: 00:03:38 | Avg: 00:03:38 | Elapsed: 00:03:38 | Remaining: 00:14:35
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1685
+Epoch [2/5]
+  Train Loss: 0.1535 | CE: 0.0789 | Dice: 0.0746 | Val Loss: 0.2556 | Best Val Loss: 0.1685
+  Dice: 89.70  IoU: 82.26  Prec: 95.81  Rec: 84.84  HD95: 30.29
+  Lr: 0.000500
+  Time: 00:03:37 | Avg: 00:03:38 | Elapsed: 00:07:16 | Remaining: 00:10:54
+Epoch [3/5]
+  Train Loss: 0.0938 | CE: 0.0457 | Dice: 0.0481 | Val Loss: 0.2132 | Best Val Loss: 0.1685
+  Dice: 91.97  IoU: 86.02  Prec: 94.79  Rec: 89.59  HD95: 21.25
+  Lr: 0.000500
+  Time: 00:03:37 | Avg: 00:03:37 | Elapsed: 00:10:53 | Remaining: 00:07:15
+Epoch [4/5]
+  Train Loss: 0.0744 | CE: 0.0353 | Dice: 0.0390 | Val Loss: 0.2317 | Best Val Loss: 0.1685
+  Dice: 92.05  IoU: 86.23  Prec: 93.80  Rec: 90.53  HD95: 22.26
+  Lr: 0.000500
+  Time: 00:03:37 | Avg: 00:03:37 | Elapsed: 00:14:30 | Remaining: 00:03:37
+Epoch [5/5]
+  Train Loss: 0.0651 | CE: 0.0308 | Dice: 0.0344 | Val Loss: 0.2630 | Best Val Loss: 0.1685
+  Dice: 91.54  IoU: 85.49  Prec: 94.16  Rec: 89.29  HD95: 20.34
+  Lr: 0.000500
+  Time: 00:03:29 | Avg: 00:03:36 | Elapsed: 00:18:00 | Remaining: 00:00:00
+
+SAM-novel1 training complete. Best Val Loss: 0.1685
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 87.58 | IoU: 78.95 | Prec: 83.28 | Rec: 93.12 | HD95: 25.11
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_v_s_USOVA_t_USOVA_best | Dice: 87.58 | IoU: 78.95 | Prec: 83.28 | Rec: 93.12 | HD95: 25.11
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 82.25 | IoU: 71.01 | Prec: 80.58 | Rec: 85.52 | HD95: 20.54
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_v_s_USOVA_t_OTU_best | Dice: 82.25 | IoU: 71.01 | Prec: 80.58 | Rec: 85.52 | HD95: 20.54
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 88.69 | IoU: 79.92 | Prec: 89.37 | Rec: 88.59 | HD95: 20.37
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_v_s_USOVA_t_OVATUS_best | Dice: 88.69 | IoU: 79.92 | Prec: 89.37 | Rec: 88.59 | HD95: 20.37
+
+======================================================================
+ABLATION CASE 05/07 [USOVA]: A3_cam_no_csfm_c
+  use_cnn=True use_cam=True use_lfm=True use_gate=True
+  CAM CSFM: V=True C=False
+  LFM CSFM: V=True C=True
+  Source: USOVA | Targets: USOVA, OTU, OVATUS
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source train: 2168
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source val: 356
+Epoch [1/5]
+  Train Loss: 0.4386 | CE: 0.2351 | Dice: 0.2035 | Val Loss: 0.2445 | Best Val Loss: 0.2445
+  Dice: 88.14  IoU: 79.41  Prec: 92.67  Rec: 85.67  HD95: 27.29
+  Lr: 0.000500
+  Time: 00:03:41 | Avg: 00:03:41 | Elapsed: 00:03:41 | Remaining: 00:14:45
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.2445
+Epoch [2/5]
+  Train Loss: 0.1443 | CE: 0.0753 | Dice: 0.0690 | Val Loss: 0.1893 | Best Val Loss: 0.1893
+  Dice: 91.03  IoU: 84.88  Prec: 95.12  Rec: 87.78  HD95: 18.91
+  Lr: 0.000500
+  Time: 00:03:41 | Avg: 00:03:41 | Elapsed: 00:07:23 | Remaining: 00:11:04
+  >>> New Best Validation Loss | Previous: 0.2445 | Current : 0.1893
+Epoch [3/5]
+  Train Loss: 0.0913 | CE: 0.0449 | Dice: 0.0464 | Val Loss: 0.2337 | Best Val Loss: 0.1893
+  Dice: 91.24  IoU: 84.86  Prec: 94.31  Rec: 88.87  HD95: 20.70
+  Lr: 0.000500
+  Time: 00:03:40 | Avg: 00:03:41 | Elapsed: 00:11:03 | Remaining: 00:07:22
+Epoch [4/5]
+  Train Loss: 0.0675 | CE: 0.0323 | Dice: 0.0352 | Val Loss: 0.2535 | Best Val Loss: 0.1893
+  Dice: 91.14  IoU: 84.96  Prec: 93.72  Rec: 88.99  HD95: 21.91
+  Lr: 0.000500
+  Time: 00:03:39 | Avg: 00:03:40 | Elapsed: 00:14:42 | Remaining: 00:03:40
+Epoch [5/5]
+  Train Loss: 0.0595 | CE: 0.0283 | Dice: 0.0312 | Val Loss: 0.2394 | Best Val Loss: 0.1893
+  Dice: 91.26  IoU: 85.23  Prec: 93.26  Rec: 89.60  HD95: 22.66
+  Lr: 0.000500
+  Time: 00:03:30 | Avg: 00:03:38 | Elapsed: 00:18:13 | Remaining: 00:00:00
+
+SAM-novel1 training complete. Best Val Loss: 0.1893
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 88.73 | IoU: 80.71 | Prec: 86.81 | Rec: 92.01 | HD95: 24.08
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_c_s_USOVA_t_USOVA_best | Dice: 88.73 | IoU: 80.71 | Prec: 86.81 | Rec: 92.01 | HD95: 24.08
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 82.20 | IoU: 70.96 | Prec: 84.71 | Rec: 81.71 | HD95: 18.52
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_c_s_USOVA_t_OTU_best | Dice: 82.20 | IoU: 70.96 | Prec: 84.71 | Rec: 81.71 | HD95: 18.52
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 87.74 | IoU: 78.42 | Prec: 89.28 | Rec: 86.95 | HD95: 22.05
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_c_s_USOVA_t_OVATUS_best | Dice: 87.74 | IoU: 78.42 | Prec: 89.28 | Rec: 86.95 | HD95: 22.05
+
+======================================================================
+ABLATION CASE 06/07 [USOVA]: A3_cam_no_csfm
+  use_cnn=True use_cam=True use_lfm=True use_gate=True
+  CAM CSFM: V=False C=False
+  LFM CSFM: V=True C=True
+  Source: USOVA | Targets: USOVA, OTU, OVATUS
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source train: 2168
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source val: 356
+Epoch [1/5]
+  Train Loss: 0.4699 | CE: 0.2495 | Dice: 0.2204 | Val Loss: 0.1614 | Best Val Loss: 0.1614
+  Dice: 91.47  IoU: 85.01  Prec: 92.53  Rec: 91.03  HD95: 20.81
+  Lr: 0.000500
+  Time: 00:03:36 | Avg: 00:03:36 | Elapsed: 00:03:36 | Remaining: 00:14:24
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1614
+Epoch [2/5]
+  Train Loss: 0.1537 | CE: 0.0797 | Dice: 0.0740 | Val Loss: 0.2220 | Best Val Loss: 0.1614
+  Dice: 90.88  IoU: 84.28  Prec: 97.06  Rec: 86.01  HD95: 19.46
+  Lr: 0.000500
+  Time: 00:03:36 | Avg: 00:03:36 | Elapsed: 00:07:12 | Remaining: 00:10:48
+Epoch [3/5]
+  Train Loss: 0.0939 | CE: 0.0454 | Dice: 0.0486 | Val Loss: 0.1826 | Best Val Loss: 0.1614
+  Dice: 92.10  IoU: 86.57  Prec: 94.16  Rec: 90.50  HD95: 17.96
+  Lr: 0.000500
+  Time: 00:03:34 | Avg: 00:03:35 | Elapsed: 00:10:47 | Remaining: 00:07:11
+Epoch [4/5]
+  Train Loss: 0.0673 | CE: 0.0318 | Dice: 0.0355 | Val Loss: 0.2464 | Best Val Loss: 0.1614
+  Dice: 90.87  IoU: 84.95  Prec: 93.35  Rec: 89.04  HD95: 20.11
+  Lr: 0.000500
+  Time: 00:03:35 | Avg: 00:03:35 | Elapsed: 00:14:22 | Remaining: 00:03:35
+Epoch [5/5]
+  Train Loss: 0.0613 | CE: 0.0288 | Dice: 0.0325 | Val Loss: 0.2584 | Best Val Loss: 0.1614
+  Dice: 90.80  IoU: 84.58  Prec: 93.89  Rec: 88.32  HD95: 20.64
+  Lr: 0.000500
+  Time: 00:03:26 | Avg: 00:03:33 | Elapsed: 00:17:49 | Remaining: 00:00:00
+
+SAM-novel1 training complete. Best Val Loss: 0.1614
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 86.65 | IoU: 77.55 | Prec: 81.14 | Rec: 93.70 | HD95: 29.92
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_s_USOVA_t_USOVA_best | Dice: 86.65 | IoU: 77.55 | Prec: 81.14 | Rec: 93.70 | HD95: 29.92
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 73.65 | IoU: 61.61 | Prec: 77.02 | Rec: 73.99 | HD95: 44.83
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_s_USOVA_t_OTU_best | Dice: 73.65 | IoU: 61.61 | Prec: 77.02 | Rec: 73.99 | HD95: 44.83
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 84.25 | IoU: 73.86 | Prec: 85.91 | Rec: 83.84 | HD95: 31.22
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_cam_no_csfm_s_USOVA_t_OVATUS_best | Dice: 84.25 | IoU: 73.86 | Prec: 85.91 | Rec: 83.84 | HD95: 31.22
+
+======================================================================
+ABLATION CASE 07/07 [USOVA]: A3_no_gate
+  use_cnn=True use_cam=True use_lfm=True use_gate=False
+  CAM CSFM: V=True C=True
+  LFM CSFM: V=True C=True
+  Source: USOVA | Targets: USOVA, OTU, OVATUS
+  Weight file (shared, overwritten): weights/sam_novel1/analysis/vit_b_ablation_r18_r16_x16_seed100_best.pth
+======================================================================
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source train: 2168
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source val: 356
+Epoch [1/5]
+  Train Loss: 0.4359 | CE: 0.2359 | Dice: 0.2001 | Val Loss: 0.1888 | Best Val Loss: 0.1888
+  Dice: 91.39  IoU: 84.82  Prec: 94.59  Rec: 88.83  HD95: 22.10
+  Lr: 0.000500
+  Time: 00:03:38 | Avg: 00:03:38 | Elapsed: 00:03:38 | Remaining: 00:14:32
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1888
+Epoch [2/5]
+  Train Loss: 0.1415 | CE: 0.0720 | Dice: 0.0696 | Val Loss: 0.1867 | Best Val Loss: 0.1867
+  Dice: 91.65  IoU: 85.63  Prec: 94.70  Rec: 89.14  HD95: 21.65
+  Lr: 0.000500
+  Time: 00:03:39 | Avg: 00:03:38 | Elapsed: 00:07:17 | Remaining: 00:10:56
+  >>> New Best Validation Loss | Previous: 0.1888 | Current : 0.1867
+Epoch [3/5]
+  Train Loss: 0.0951 | CE: 0.0470 | Dice: 0.0480 | Val Loss: 0.2182 | Best Val Loss: 0.1867
+  Dice: 91.65  IoU: 85.43  Prec: 93.04  Rec: 90.66  HD95: 23.81
+  Lr: 0.000500
+  Time: 00:03:38 | Avg: 00:03:38 | Elapsed: 00:10:56 | Remaining: 00:07:17
+Epoch [4/5]
+  Train Loss: 0.0743 | CE: 0.0355 | Dice: 0.0388 | Val Loss: 0.2193 | Best Val Loss: 0.1867
+  Dice: 91.62  IoU: 85.67  Prec: 94.33  Rec: 89.33  HD95: 21.52
+  Lr: 0.000500
+  Time: 00:03:37 | Avg: 00:03:38 | Elapsed: 00:14:34 | Remaining: 00:03:38
+Epoch [5/5]
+  Train Loss: 0.0667 | CE: 0.0323 | Dice: 0.0344 | Val Loss: 0.2477 | Best Val Loss: 0.1867
+  Dice: 90.31  IoU: 83.62  Prec: 96.44  Rec: 85.96  HD95: 22.82
+  Lr: 0.000500
+  Time: 00:03:12 | Avg: 00:03:33 | Elapsed: 00:17:46 | Remaining: 00:00:00
+
+SAM-novel1 training complete. Best Val Loss: 0.1867
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 88.77 | IoU: 80.77 | Prec: 86.42 | Rec: 91.85 | HD95: 20.39
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_no_gate_s_USOVA_t_USOVA_best | Dice: 88.77 | IoU: 80.77 | Prec: 86.42 | Rec: 91.85 | HD95: 20.39
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 82.68 | IoU: 71.39 | Prec: 83.89 | Rec: 83.20 | HD95: 21.60
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_no_gate_s_USOVA_t_OTU_best | Dice: 82.68 | IoU: 71.39 | Prec: 83.89 | Rec: 83.20 | HD95: 21.60
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 87.65 | IoU: 78.26 | Prec: 90.12 | Rec: 86.22 | HD95: 18.20
+  [TEST] vit_b_sam_novel1_r18_r16_x16_ablation_A3_no_gate_s_USOVA_t_OVATUS_best | Dice: 87.65 | IoU: 78.26 | Prec: 90.12 | Rec: 86.22 | HD95: 18.20
+
+======================================================================
+SAM-novel1 TIER-1 ABLATION COMPLETE
+Results: logs_results/results_sam_novel1_r18_r16_x16_ablation_seed100.json
+======================================================================

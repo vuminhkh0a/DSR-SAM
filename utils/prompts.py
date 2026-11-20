@@ -3,11 +3,13 @@
 The benchmark has two prompt sources:
 
 ``prompt_method='gt'``
-    Ground-truth boxes from ``box_coords.json`` (unchanged, read-only).
+    Ground-truth boxes from ``box_coords/box_coords.json`` (unchanged,
+    read-only).
 
 ``prompt_method='yolov8'``
     Boxes predicted by the vendored YOLOv8 models, stored in
-    ``box_coords_yolov8_<size>.json`` (one file per model size, seed 42).
+    ``box_coords/box_coords_yolov8_<size>.json`` (one file per model size,
+    seed 42).
     Those files are source-keyed: ``data[source][box_key] -> entries``.  The
     section matching the DG training source is selected, so a target image can
     have different boxes for ``s_OTU`` and ``s_USOVA`` without overwriting.
@@ -24,8 +26,10 @@ from functools import lru_cache
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-BOX_COORDS_PATH = PROJECT_ROOT / 'box_coords.json'
-YOLO_BOX_COORDS_TEMPLATE = str(PROJECT_ROOT / 'box_coords_yolov8_{size}.json')
+BOX_COORDS_DIR = PROJECT_ROOT / 'box_coords'
+BOX_COORDS_PATH = BOX_COORDS_DIR / 'box_coords.json'
+YOLO_BOX_COORDS_TEMPLATE = str(
+    BOX_COORDS_DIR / 'box_coords_yolov8_{size}.json')
 
 # DG domain name -> top-level key used by box_coords.json.
 DOMAIN_TO_BOX_KEY = {

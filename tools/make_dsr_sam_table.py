@@ -20,7 +20,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS_PATH = ROOT / 'results.json'
-OUT_PATH = ROOT / 'result_dsr_sam.tex'
+TEX_DIR = ROOT / 'tex'
+OUT_PATH = TEX_DIR / 'result_dsr_sam.tex'
+TEX_DIR.mkdir(parents=True, exist_ok=True)
 
 SEEDS = (42, 0, 100)
 METRICS = ('dice', 'iou', 'precision', 'recall', 'hd95')

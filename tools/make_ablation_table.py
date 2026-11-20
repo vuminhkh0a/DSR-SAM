@@ -16,7 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS_PATH = ROOT / 'results.json'
-TABLES_PATH = ROOT / 'tables.tex'
+TEX_DIR = ROOT / 'tex'
+TABLES_PATH = TEX_DIR / 'tables.tex'
+TEX_DIR.mkdir(parents=True, exist_ok=True)
 
 SEEDS = (42, 0, 100)
 

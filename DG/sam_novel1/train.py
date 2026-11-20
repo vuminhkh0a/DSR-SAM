@@ -1,11 +1,14 @@
-"""
-SAM + LoRA (rank 8) training: plain segmentation loss, no auxiliary terms.
+"""SAM-novel1 training: segmentation loss only.
 
-  * Loss: L_seg = CE + Dice on the sigmoid predictions (same convention as
-    the other DG baselines).
-  * Optimizer: AdamW over trainable parameters (LoRA + mask decoder),
-    base_lr = 5e-4, weight_decay = 0.1.  No scheduler, no EMA, no KD.
-  * Only the best checkpoint (lowest validation loss) is kept by default.
+  * Loss: L_seg = CE + Dice on the sigmoid predictions.
+  * Optimizer: AdamW over trainable parameters (LoRA + ResNet/CAM branch +
+    mask decoder), base_lr = 5e-4, weight_decay = 0.1.
+  * Linear warm-up of 250 iterations (same as DSR-SAM2), global grad-norm
+    clip 1.0, early stopping disabled (patience=0).
+  * No EMA, no KD, no CKA/auxiliary loss.
+  * Checkpoints save every trainable parameter plus all buffers (so the
+    ResNet BatchNorm running statistics are preserved); frozen SAM weights
+    are reloaded from the SAM checkpoint.
 """
 import os
 import sys
@@ -15,7 +18,6 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 
-from utils.checkpoint import save_trainable
 from utils.metrics import loss_ce, loss_dice, metric_dice_iou_prec_rec_hd95
 
 
@@ -35,22 +37,59 @@ def format_duration(seconds):
     return f'{h:02d}:{m:02d}:{s:02d}'
 
 
-def train_one_epoch(model, loader, device, optimizer, seg_loss):
+def checkpoint_state(model):
+    """Trainable parameters + all buffers (keeps BN running stats)."""
+    keep = {n for n, p in model.named_parameters() if p.requires_grad}
+    keep |= {n for n, _ in model.named_buffers()}
+    return {k: v.detach().cpu() for k, v in model.state_dict().items()
+            if k in keep}
+
+
+def save_checkpoint(model, path):
+    torch.save(checkpoint_state(model), path)
+
+
+def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg, iter_num):
     model.train()
     running_loss = 0.0
     running_ce = 0.0
     running_dice = 0.0
+    lr_ = cfg['base_lr']
 
     for images, masks, bbox in loader:
         images = images.to(device, non_blocking=True)
         masks = masks.to(device, non_blocking=True)
         bbox = bbox.to(device, non_blocking=True)
 
+        if iter_num < cfg['warmup_period']:
+            lr_ = cfg['base_lr'] * ((iter_num + 1) / cfg['warmup_period'])
+        for param_group in optimizer.param_groups:
+            param_group['lr'] = lr_
+        iter_num += 1
+
         optimizer.zero_grad()
         outputs = model(images, multimask_output=False,
                         image_size=images.shape[-1], bbox_input=bbox)
         loss, loss_ce_, loss_dice_ = seg_loss(outputs['masks'], masks)
+
+        if not torch.isfinite(loss):
+            print(f'  [warn] non-finite loss ({loss.item()}); skipping batch')
+            optimizer.zero_grad(set_to_none=True)
+            continue
+
         loss.backward()
+
+        grad_clip = cfg.get('grad_clip_norm', 1.0)
+        if grad_clip and grad_clip > 0:
+            grad_norm = torch.nn.utils.clip_grad_norm_(
+                [p for group in optimizer.param_groups for p in group['params']],
+                grad_clip)
+            if not torch.isfinite(grad_norm):
+                print(f'  [warn] non-finite gradient (norm={grad_norm.item()}); '
+                      f'skipping batch')
+                optimizer.zero_grad(set_to_none=True)
+                continue
+
         optimizer.step()
 
         running_loss += loss.item()
@@ -58,7 +97,7 @@ def train_one_epoch(model, loader, device, optimizer, seg_loss):
         running_dice += loss_dice_.item()
 
     n = max(len(loader), 1)
-    return running_loss / n, running_ce / n, running_dice / n
+    return running_loss / n, running_ce / n, running_dice / n, lr_, iter_num
 
 
 @torch.no_grad()
@@ -100,6 +139,7 @@ def train_sam_novel1(model, train_loader, val_loader, device, cfg):
     prefix = cfg['prefix']
     n_epochs = cfg['n_epochs']
     base_lr = cfg['base_lr']
+    patience = cfg.get('patience', 0)  # 0 = disabled
 
     os.makedirs(model_dir, exist_ok=True)
     best_path = os.path.join(model_dir, f'{prefix}_best.pth')
@@ -110,10 +150,9 @@ def train_sam_novel1(model, train_loader, val_loader, device, cfg):
         filter(lambda p: p.requires_grad, model.parameters()),
         lr=base_lr, betas=(0.9, 0.999), weight_decay=0.1)
 
+    iter_num = 0
     best_val_loss = float('inf')
-    patience = cfg.get('patience', 20)  # 0 = disabled
     epochs_no_improve = 0
-
     start_time = time.time()
     epoch_times = []
 
@@ -122,8 +161,9 @@ def train_sam_novel1(model, train_loader, val_loader, device, cfg):
         print(f'Epoch [{epoch}/{n_epochs}]')
         sys.stdout.flush()
 
-        train_loss, train_ce, train_dice = train_one_epoch(
-            model, train_loader, device, optimizer, seg_loss)
+        (train_loss, train_ce, train_dice, lr_now,
+         iter_num) = train_one_epoch(
+            model, train_loader, device, optimizer, seg_loss, cfg, iter_num)
         (val_epoch_loss, val_dice, val_iou, val_prec, val_rec,
          val_hd95) = validate_epoch(model, val_loader, device)
 
@@ -132,7 +172,7 @@ def train_sam_novel1(model, train_loader, val_loader, device, cfg):
         if is_best:
             best_val_loss = val_epoch_loss
             epochs_no_improve = 0
-            save_trainable(model, best_path)
+            save_checkpoint(model, best_path)
         else:
             epochs_no_improve += 1
 
@@ -147,7 +187,7 @@ def train_sam_novel1(model, train_loader, val_loader, device, cfg):
               f'Best Val Loss: {best_val_loss:.4f}')
         print(f'  Dice: {val_dice:.2f}  IoU: {val_iou:.2f}  '
               f'Prec: {val_prec:.2f}  Rec: {val_rec:.2f}  HD95: {val_hd95:.2f}')
-        print(f'  Lr: {optimizer.param_groups[0]["lr"]:.6f}')
+        print(f'  Lr: {lr_now:.6f}')
         print(f'  Time: {format_duration(epoch_time)} | '
               f'Avg: {format_duration(avg_time)} | '
               f'Elapsed: {format_duration(elapsed)} | '
@@ -165,9 +205,9 @@ def train_sam_novel1(model, train_loader, val_loader, device, cfg):
             break
 
     if cfg.get('save_last_epoch', False):
-        save_trainable(model, last_path)
+        save_checkpoint(model, last_path)
         print(f'Last epoch weights saved (filename: {os.path.basename(last_path)}) '
               f'-> {last_path}')
-    print(f'\nSAM + LoRA training complete. Best Val Loss: {best_val_loss:.4f}')
+    print(f'\nSAM-novel1 training complete. Best Val Loss: {best_val_loss:.4f}')
     sys.stdout.flush()
     return best_val_loss

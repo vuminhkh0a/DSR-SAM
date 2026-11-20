@@ -1,9 +1,10 @@
-"""Build YOLOv8 datasets from the existing DG splits and box_coords.json.
+"""Build YOLOv8 datasets from the existing DG splits and
+box_coords/box_coords.json.
 
-Nothing in ``box_coords.json`` is modified.  For every domain we copy the
+Nothing in ``box_coords/box_coords.json`` is modified.  For every domain we copy the
 images referenced by ``utils.data.get_datasets`` into a YOLO-format tree
 (``images/<split>`` + ``labels/<split>``) and derive YOLO labels from the
-ground-truth boxes already stored in ``box_coords.json``.  USOVA blank-GT
+ground-truth boxes already stored in ``box_coords/box_coords.json``.  USOVA blank-GT
 slices are excluded by ``get_datasets`` and therefore never enter training
 or the generated box files, which keeps sample identity exactly in sync
 with every DG method.

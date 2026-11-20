@@ -1,12 +1,12 @@
 """
-SAM + LoRA data loading: single-source leave-one-out benchmark.
+SAM-novel1 data loading: single-source benchmark.
 
-Trains on a SINGLE source domain and evaluates on the other (OOD) domains.
-Images/masks are read with utils.data_io (same as every other DG method).
-Bounding-box prompts come from box_coords.json by default
-(prompt_method='gt') or from box_coords_yolov8_<size>.json
-(prompt_method='yolov8'). No data augmentation is used (standard benchmark
-configuration).
+Trains on a SINGLE source domain and evaluates on the source test split
+(in-domain) first, then the other (OOD) domains.  Images/masks are read with
+utils.data_io (same as every other DG method).  Bounding-box prompts come
+from box_coords/box_coords.json by default (prompt_method='gt') or from
+box_coords/box_coords_yolov8_<size>.json (prompt_method='yolov8').  No data augmentation
+is used (standard benchmark configuration).
 """
 import torch
 from torch.utils.data import Dataset

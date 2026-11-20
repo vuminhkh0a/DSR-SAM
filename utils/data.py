@@ -156,11 +156,11 @@ def get_datasets(name, image_size, transform, filter_blank_gt=True):
 
 
     elif name in ('BUS_UC', 'BUSBRA', 'BUSI_WHU'):
-        # Breast-ultrasound datasets. BUS_UC and BUSBRA use leakage-safe
-        # stratified manifests produced by tools/make_breast_splits.py;
-        # BUSI_WHU keeps its original train/valid/test folders (described in
-        # the same manifest format). Images/masks are resized to `image_size`
-        # (256 by default) exactly like OTU / OVATUS.
+        # Breast-ultrasound datasets. All three use leakage-safe stratified
+        # manifests produced by tools/make_breast_splits.py. BUSI_WHU uses the
+        # flattened img/ + gt/ layout with case-level (prefix before '-')
+        # grouping. Images/masks are resized to `image_size` (256 by default)
+        # exactly like OTU / OVATUS.
         KHOAVM = '/mnt/nvme0/home/utbt/KhoaVM'
         with open(os.path.join(KHOAVM, 'splits', f'{name}.json'), 'r', encoding='utf-8') as f:
             manifest = json.load(f)['split']

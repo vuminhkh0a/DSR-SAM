@@ -16,15 +16,19 @@ BUSBRA   : patient-level (``Case``) stratified 70/15/15. All images of a case
            stratified by (class, images-per-case) so that both the patient
            and the image counts stay close to 70/15/15 and the class ratio is
            preserved in every split.
-BUSI_WHU : existing train/valid/test folders are kept as-is and only described
-           in a manifest.  Its original split is known to share base IDs
-           between splits, so ``stats.leakage`` reports that explicitly.
+BUSI_WHU : flattened ``img/`` + ``gt/`` layout (run
+           ``tools/flatten_busi_whu.py`` once first).  Cases are the ID before
+           the first ``-`` in the filename (e.g. ``10007-6.bmp`` -> case
+           ``10007``).  Whole cases are split 70/15/15 and stratified by
+           class, so the benign/malignant image counts match the target ratio
+           in every split and no case appears in more than one split.
 
 Every split keeps the benign/malignant proportion of the full dataset
 (within rounding of the integer counts).
 
 Usage:
     python tools/make_breast_splits.py
+    python tools/make_breast_splits.py --only BUSI_WHU
     python tools/make_breast_splits.py --seed 42 --fractions 0.7 0.15 0.15
 """
 
@@ -76,6 +80,51 @@ def _allocate_stratum(groups, fractions, rng):
             out[gid] = split
         start += n
     return out
+
+
+def _split_cases_stratified(case_label, case_images, fractions, rng):
+    """Assign whole cases to splits, matching per-class image targets.
+
+    Multi-image cases are placed first with a greedy deficit rule, then
+    single-image cases fill the remaining per-split image deficits.  Every
+    image of a case stays in exactly one split.
+    """
+    assignment = {}
+    for label in ("benign", "malignant"):
+        cases = [(cid, len(case_images[cid])) for cid in case_images
+                 if case_label[cid] == label]
+        if not cases:
+            continue
+        targets = _largest_remainder(sum(n for _, n in cases), fractions)
+        rng.shuffle(cases)
+        multi = [(cid, n) for cid, n in cases if n > 1]
+        single = [cid for cid, n in cases if n == 1]
+
+        current = [0, 0, 0]
+        for cid, n in multi:
+            feasible = [i for i in range(3) if current[i] + n <= targets[i]]
+            if feasible:
+                split = max(feasible, key=lambda i: targets[i] - current[i])
+            else:
+                split = max(range(3), key=lambda i: targets[i] - current[i])
+            assignment[cid] = split
+            current[split] += n
+
+        deficits = [targets[i] - current[i] for i in range(3)]
+        index = 0
+        for split in range(3):
+            for _ in range(max(0, deficits[split])):
+                if index >= len(single):
+                    break
+                assignment[single[index]] = split
+                index += 1
+        # Defensive: remaining single-image cases go to the largest deficit.
+        while index < len(single):
+            split = max(range(3), key=lambda i: targets[i] - current[i])
+            assignment[single[index]] = split
+            current[split] += 1
+            index += 1
+    return assignment
 
 
 def _record(rel_image, rel_mask, label, group):
@@ -240,9 +289,9 @@ def make_busbra(fractions, rng):
 
 
 # --------------------------------------------------------------------------- #
-# BUSI_WHU -- keep original splits, describe them
+# BUSI_WHU -- flattened img/ + gt/, case-level stratified split
 # --------------------------------------------------------------------------- #
-def make_busi_whu():
+def make_busi_whu(fractions, rng):
     labels_path = os.path.join(OUT_DIR, "BUSI_WHU_labels.json")
     if not os.path.exists(labels_path):
         raise FileNotFoundError(
@@ -251,56 +300,82 @@ def make_busi_whu():
     with open(labels_path, encoding="utf-8") as f:
         labels = json.load(f)
 
-    layout = {
-        "train": ("train/img/ori", "train/gt/ori", True),
-        "val": ("valid/img", "valid/gt", False),
-        "test": ("test/img", "test/gt", False),
-    }
+    img_dir = os.path.join(BUSI_WHU_ROOT, "img")
+    gt_dir = os.path.join(BUSI_WHU_ROOT, "gt")
+    if not os.path.isdir(img_dir) or not os.path.isdir(gt_dir):
+        raise FileNotFoundError(
+            f"Expected flattened BUSI_WHU layout at {img_dir} and {gt_dir}. "
+            "Run tools/flatten_busi_whu.py first."
+        )
 
-    records_by_split = {}
-    for split, (img_rel, gt_rel, is_train) in layout.items():
-        img_dir = os.path.join(BUSI_WHU_ROOT, img_rel)
-        gt_dir = os.path.join(BUSI_WHU_ROOT, gt_rel)
-        recs = []
-        for fn in sorted(os.listdir(img_dir)):
-            if not fn.lower().endswith(".bmp"):
-                continue
-            gt_fn = fn.replace(".bmp", "_anno.bmp")
-            if not os.path.exists(os.path.join(gt_dir, gt_fn)):
-                raise FileNotFoundError(f"missing GT for BUSI_WHU {split}/{fn}")
-            if fn not in labels:
-                raise KeyError(f"no label for BUSI_WHU {fn}")
-            recs.append(
+    case_label = {}
+    case_images = defaultdict(list)
+    for fn in sorted(os.listdir(img_dir)):
+        if not fn.lower().endswith(".bmp"):
+            continue
+        gt_fn = fn.replace(".bmp", "_anno.bmp")
+        if not os.path.exists(os.path.join(gt_dir, gt_fn)):
+            raise FileNotFoundError(f"missing GT for BUSI_WHU img/{fn}")
+        if fn not in labels:
+            raise KeyError(f"no label for BUSI_WHU {fn}")
+        case_id = fn[:-4].split("-")[0]
+        label = labels[fn]
+        if case_id in case_label and case_label[case_id] != label:
+            raise ValueError(
+                f"case {case_id} has mixed labels: "
+                f"{case_label[case_id]!r} and {label!r}"
+            )
+        case_label[case_id] = label
+        case_images[case_id].append(fn)
+
+    assignment = _split_cases_stratified(
+        case_label, case_images, fractions, rng)
+
+    records_by_split = {s: [] for s in SPLITS}
+    for case_id, fns in case_images.items():
+        split = SPLITS[assignment[case_id]]
+        for fn in sorted(fns):
+            records_by_split[split].append(
                 _record(
-                    os.path.join("BUSI_WHU", img_rel, fn),
-                    os.path.join("BUSI_WHU", gt_rel, gt_fn),
-                    labels[fn],
-                    fn[:-4].split("-")[0],  # base ID groups augmented variants
+                    os.path.join("BUSI_WHU", "img", fn),
+                    os.path.join("BUSI_WHU", "gt",
+                                 fn.replace(".bmp", "_anno.bmp")),
+                    case_label[case_id],
+                    case_id,
                 )
             )
-        records_by_split[split] = recs
 
-    # leakage report: base IDs present in more than one split
+    for split in SPLITS:
+        records_by_split[split].sort(key=lambda r: (r["label"], r["image"]))
+
+    # leakage report: case IDs present in more than one split
     groups = {s: {r["group"] for r in records_by_split[s]} for s in SPLITS}
     pairs = {}
     for i, a in enumerate(SPLITS):
         for b in SPLITS[i + 1:]:
             pairs[f"{a}-{b}"] = len(groups[a] & groups[b])
-    multi = sum(1 for g in set().union(*groups.values())
-                if sum(g in groups[s] for s in SPLITS) > 1)
+    multi = {g for g in set().union(*groups.values())
+             if sum(g in groups[s] for s in SPLITS) > 1}
+    images_in_multi = sum(
+        1 for s in SPLITS for r in records_by_split[s]
+        if r["group"] in multi
+    )
 
     return _write(
         "BUSI_WHU",
         BUSI_WHU_ROOT,
         records_by_split,
-        split_ratio=None,
+        split_ratio=fractions,
         extra={
-            "grouping": "base image ID (augmented -N variants share a base)",
-            "note": "Original train/valid/test folders kept unchanged (roughly "
-                    "60/20/20). Labels were recovered by exact MD5 matching "
-                    "against the official HuggingFace mirror "
-                    "huangjin520/busi-whu-seg.",
-            "leakage": {"overlapping_base_ids": multi, "per_pair": pairs},
+            "grouping": "case/patient ID (prefix before '-')",
+            "note": "Flattened img/ + gt/ layout. Whole cases (all images "
+                    "sharing the ID before '-') stay in one split, so there "
+                    "is no case/patient leakage. Class-stratified 70/15/15.",
+            "leakage": {
+                "overlapping_case_ids": len(multi),
+                "per_pair": pairs,
+                "images_in_overlapping_cases": images_in_multi,
+            },
         },
     )
 
@@ -311,14 +386,23 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--fractions", type=float, nargs=3,
                         default=[0.7, 0.15, 0.15])
+    parser.add_argument(
+        "--only", nargs="+", choices=("BUS_UC", "BUSBRA", "BUSI_WHU"),
+        help="Regenerate only the selected manifests (default: all three).")
     args = parser.parse_args()
     fracs = list(args.fractions)
     assert abs(sum(fracs) - 1.0) < 1e-9, "fractions must sum to 1"
 
+    selected = set(args.only) if args.only else {
+        "BUS_UC", "BUSBRA", "BUSI_WHU"}
     rng = random.Random(args.seed)
-    make_bus_uc(fracs, rng)
-    make_busbra(fracs, rng)
-    make_busi_whu()
+    if "BUS_UC" in selected:
+        make_bus_uc(fracs, rng)
+    if "BUSBRA" in selected:
+        make_busbra(fracs, rng)
+    if "BUSI_WHU" in selected:
+        # Independent RNG so --only BUSI_WHU gives the same split as a full run.
+        make_busi_whu(fracs, random.Random(args.seed))
 
 
 if __name__ == "__main__":

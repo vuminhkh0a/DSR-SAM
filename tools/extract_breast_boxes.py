@@ -1,6 +1,6 @@
 """Extract SAM-style bounding boxes for the three breast-ultrasound datasets
-and merge them into the existing ``box_coords.json`` without touching the
-coordinates that are already there.
+and merge them into the existing ``box_coords/box_coords.json`` without
+touching the coordinates that are already there.
 
 Output format is identical to the ovarian datasets produced by
 ``utils/generate_bounding_box.py``::
@@ -23,15 +23,15 @@ Write policy
 ------------
 The file is loaded, the three breast keys are (re)generated, every other
 top-level key is left exactly as it was, and the result is written atomically
-(temp file + ``os.replace``).  A ``box_coords.json.bak`` backup of the previous
-file is kept.  The script asserts that the non-breast keys are unchanged before
+(temp file + ``os.replace``).  A ``box_coords/box_coords.json.bak`` backup of
+the previous file is kept.  The script asserts that the non-breast keys are unchanged before
 replacing the file.
 
 Usage (from ``y_DG``)::
 
     python tools/extract_breast_boxes.py
     python tools/extract_breast_boxes.py --tightness 0.1 --image-size 256
-    python tools/extract_breast_boxes.py --output box_coords.json --no-backup
+    python tools/extract_breast_boxes.py --output box_coords/box_coords.json --no-backup
 """
 
 import argparse
@@ -50,7 +50,7 @@ from utils.generate_bounding_box import extract_boxes_from_mask  # noqa: E402
 KHOAVM = '/mnt/nvme0/home/utbt/KhoaVM'
 MANIFEST_DIR = os.path.join(KHOAVM, 'splits')
 BREAST_KEYS = ('BUS_UC', 'BUSBRA', 'BUSI_WHU')
-DEFAULT_OUTPUT = os.path.join(Y_DG, 'box_coords.json')
+DEFAULT_OUTPUT = os.path.join(Y_DG, 'box_coords', 'box_coords.json')
 
 
 def _manifest_entries(name, image_size, tightness):
@@ -156,9 +156,11 @@ def merge_into_box_coords(output_path=DEFAULT_OUTPUT, image_size=256,
 def main():
     parser = argparse.ArgumentParser(
         description='Extract 256x256 SAM boxes for BUS_UC/BUSBRA/BUSI_WHU and '
-                    'merge them into box_coords.json without touching old coords.')
+                    'merge them into box_coords/box_coords.json without '
+                    'touching old coords.')
     parser.add_argument('--output', default=DEFAULT_OUTPUT,
-                        help='box_coords.json path (default: y_DG/box_coords.json)')
+                        help='box_coords.json path (default: '
+                             'y_DG/box_coords/box_coords.json)')
     parser.add_argument('--tightness', type=float, default=0.1,
                         help='box area enlargement (0.1 = 10%% larger area, same as ovarian)')
     parser.add_argument('--image-size', type=int, default=256,
@@ -167,7 +169,7 @@ def main():
                         choices=list(BREAST_KEYS),
                         help='subset of breast datasets to (re)generate')
     parser.add_argument('--no-backup', action='store_true',
-                        help='do not create box_coords.json.bak')
+                        help='do not create box_coords/box_coords.json.bak')
     args = parser.parse_args()
 
     merge_into_box_coords(

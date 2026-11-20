@@ -1,14 +1,15 @@
-"""Validate a box_coords_yolov8_<size>.json file against box_coords.json.
+"""Validate a box_coords/box_coords_yolov8_<size>.json file against
+box_coords/box_coords.json.
 
 Checks:
   * every present source section has the expected domain keys;
-  * each domain list has exactly the DG samples, in box_coords.json order;
+  * each domain list has exactly the DG samples, in box_coords/box_coords.json order;
   * image/mask identity matches;
   * every box is ``[x_min, y_min, x_max, y_max]`` with integer 0..256 coords
     and positive width/height.
 
 Usage:
-    python -m yolo.check_boxes box_coords_yolov8_m.json
+    python -m yolo.check_boxes box_coords/box_coords_yolov8_m.json
 """
 from __future__ import annotations
 

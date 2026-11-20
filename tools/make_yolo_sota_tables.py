@@ -24,7 +24,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS_PATH = ROOT / 'results.json'
-TEX_PATH = ROOT / 'result_yolo.tex'
+TEX_DIR = ROOT / 'tex'
+TEX_PATH = TEX_DIR / 'result_yolo.tex'
+TEX_DIR.mkdir(parents=True, exist_ok=True)
 
 SEEDS = (42, 0, 100)
 METRICS = ('dice', 'iou', 'precision', 'recall', 'hd95')

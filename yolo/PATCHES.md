@@ -43,5 +43,5 @@ include this field natively.
 
 ---
 
-No changes were made to `box_coords.json`, any existing weights, or any
+No changes were made to `box_coords/box_coords.json`, any existing weights, or any
 existing DG result files.
