@@ -13,12 +13,10 @@ The baseline is the plain SAM ViT-B image encoder/decoder used by
 New modules (all optional via config):
 
   * MBPFMoE: one multi-band-pass filter mixture-of-experts branch at the
-    beginning.  Each of N radial rings filters the image FFT; by default the
-    filtered spectrum is inverted back to a real 3-channel image
-    (``reverse=True``), then a per-band patch embedding and positional
-    embedding produce tokens that are routed through a noisy top-K MoE
-    (learned per-expert ``W_noise``).  With ``reverse=False`` the branch
-    instead keeps log-magnitude and raw phase (6 channels).
+    beginning.  Each of N radial rings filters the image FFT; the filtered
+    spectrum is always inverted back to a real 3-channel image, then a
+    per-band patch embedding and positional embedding produce tokens that are
+    routed through a noisy top-K MoE (learned per-expert ``W_noise``).
   * FA: 12 frequency adapters (LayerNorm -> 768/r -> GELU -> 768, no
     residual).  ``a_0 = FA_0(f_moe)``, ``a_i = FA_i(a_{i-1})``, and the
     output of ViT block i is augmented with ``a_i``.
@@ -42,6 +40,11 @@ from utils.seed import deterministic_warn_only
 # SAM ViT-B: blocks 2, 5, 8 and 11 use global attention (window_size=0);
 # the remaining blocks use 14x14 windowed attention.
 _GLOBAL_ATTN_INDEXES = (2, 5, 8, 11)
+
+# Fixed internal parameters of the MBPFMoE frequency workflow.
+_FFT_NORM = 'ortho'
+_BUTTERWORTH_ORDER = 4
+_GAUSSIAN_SIGMA = 1.0
 
 
 # ============================================================
@@ -224,7 +227,7 @@ def _normalized_radius(h: int, w: int, dtype: torch.dtype = torch.float32) -> to
 
 
 def _band_response(r: torch.Tensor, r1: float, r2: float,
-                   family: str = 'butterworth', order: int = 4,
+                   family: str = 'gaussian', order: int = 4,
                    gaussian_sigma: float = 1.0) -> torch.Tensor:
     """Radial band-pass response for the closed band r1 <= r <= r2."""
     if family == 'ideal':
@@ -250,7 +253,7 @@ def _band_response(r: torch.Tensor, r1: float, r2: float,
 
 
 def build_band_masks(num_bands: int, image_size: int,
-                     filter_type: str = 'butterworth',
+                     filter_type: str = 'gaussian',
                      filter_mode: str = 'select',
                      order: int = 4,
                      gaussian_sigma: float = 1.0) -> torch.Tensor:
@@ -308,13 +311,10 @@ class MBPFMoE(nn.Module):
     """Multi-band-pass filter mixture-of-experts.
 
     The input image is transformed to the Fourier domain once per forward.
-    Each of ``num_experts`` radial masks produces one filtered spectrum.  By
-    default (``reverse=True``) the filtered spectrum is inverted back to the
-    real 3-channel image, so each band behaves as a band-pass filtered image
-    (patch conv 3 -> out_channels).  With ``reverse=False`` the branch keeps
-    ``log1p(abs(X_i))`` and ``angle(X_i)`` for every RGB channel (6 channels),
-    applies a per-band ``Conv2d(6, out_channels, patch_size, patch_size)`` and
-    a per-band learned positional embedding instead.  In both cases the
+    The spectrum is shifted with ``fftshift``, multiplied by a shifted radial
+    band mask, shifted back with ``ifftshift``, and inverse-FFT'd to a real
+    3-channel band-pass image.  This frequency path is fixed preprocessing and
+    carries no gradient; gradients start at the patch embedding.  The
     resulting tokens feed the noisy top-K MoE.
 
     The MoE uses per-expert gates and per-expert learned noise scales:
@@ -329,11 +329,7 @@ class MBPFMoE(nn.Module):
 
     def __init__(self, image_size: int = 256, in_chans: int = 3,
                  num_experts: int = 8, top_k: int = 2,
-                 filter_type: str = 'butterworth', filter_mode: str = 'select',
-                 butterworth_order: int = 4, gaussian_sigma: float = 1.0,
-                 reverse: bool = True,
-                 fft_norm: str = 'ortho', fftshift: bool = True,
-                 use_log_magnitude: bool = True, use_phase: bool = True,
+                 filter_type: str = 'gaussian', filter_mode: str = 'select',
                  patch_size: int = 16, out_channels: int = 768,
                  patch_shared: bool = False, pos_embed_shared: bool = False,
                  expert_hidden: int = 1024,
@@ -349,11 +345,7 @@ class MBPFMoE(nn.Module):
         self.image_size = int(image_size)
         self.num_experts = int(num_experts)
         self.top_k = int(top_k)
-        self.reverse = bool(reverse)
-        self.fft_norm = fft_norm
-        self.fftshift = bool(fftshift)
-        self.use_log_magnitude = bool(use_log_magnitude)
-        self.use_phase = bool(use_phase)
+        self.fft_norm = _FFT_NORM
         self.patch_size = int(patch_size)
         self.out_channels = int(out_channels)
         self.patch_shared = bool(patch_shared)
@@ -361,17 +353,18 @@ class MBPFMoE(nn.Module):
         self.noise_train_only = bool(noise_train_only)
         self.cv_eps = float(cv_eps)
         self.use_moe = bool(use_moe)
-        self.gaussian_sigma = float(gaussian_sigma)
 
+        masks = build_band_masks(
+            self.num_experts, self.image_size, filter_type, filter_mode,
+            _BUTTERWORTH_ORDER, _GAUSSIAN_SIGMA)
+        self.register_buffer('band_masks', masks, persistent=False)
         self.register_buffer(
-            'band_masks',
-            build_band_masks(self.num_experts, self.image_size,
-                             filter_type, filter_mode, butterworth_order,
-                             self.gaussian_sigma),
+            'band_masks_shifted',
+            torch.fft.fftshift(masks, dim=(-2, -1)),
             persistent=False,
         )
 
-        in_channels = in_chans if self.reverse else in_chans * (1 + int(self.use_phase))
+        in_channels = in_chans
         grid = self.image_size // self.patch_size
         if grid * self.patch_size != self.image_size:
             raise ValueError(f'image_size ({self.image_size}) must be divisible '
@@ -385,7 +378,9 @@ class MBPFMoE(nn.Module):
         else:
             self.patch_convs = nn.ModuleList([conv() for _ in range(self.num_experts)])
 
-        pos = lambda: nn.Parameter(torch.zeros(1, self.out_channels, grid, grid))
+        # SAM stores its positional embedding as (1, H, W, C); keep the same
+        # layout and permute it to NCHW only when adding to the conv output.
+        pos = lambda: nn.Parameter(torch.zeros(1, grid, grid, self.out_channels))
         if self.pos_embed_shared:
             self.pos_embeds = nn.ParameterList([pos()])
         else:
@@ -412,30 +407,29 @@ class MBPFMoE(nn.Module):
             self.noise_gates = None
             self.experts = None
 
-    def _embedding(self, spectrum: torch.Tensor, i: int) -> torch.Tensor:
-        filtered = spectrum * self.band_masks[i]
-
-        if self.reverse:
-            z = torch.fft.ifft2(filtered, dim=(-2, -1), norm=self.fft_norm).real
-        else:
-            magnitude = (torch.log1p(torch.abs(filtered))
-                         if self.use_log_magnitude else torch.abs(filtered))
-            phase = torch.angle(filtered + 1e-12)
-            if self.fftshift:
-                magnitude = torch.fft.fftshift(magnitude, dim=(-2, -1))
-                phase = torch.fft.fftshift(phase, dim=(-2, -1))
-            z = (torch.cat([magnitude, phase], dim=1)
-                 if self.use_phase else magnitude)
+    def _embedding(self, spectrum_shifted: torch.Tensor, i: int) -> torch.Tensor:
+        # The FFT filtering and inverse FFT are a fixed preprocessing step:
+        # no gradients flow through them.  Gradients start at the patch
+        # embedding below.
+        with torch.no_grad():
+            filtered_shifted = spectrum_shifted * self.band_masks_shifted[i]
+            filtered = torch.fft.ifftshift(filtered_shifted, dim=(-2, -1))
+            z = torch.fft.ifft2(filtered, dim=(-2, -1),
+                                norm=self.fft_norm).real
 
         conv = self.patch_convs[0] if self.patch_shared else self.patch_convs[i]
         pos = self.pos_embeds[0] if self.pos_embed_shared else self.pos_embeds[i]
-        p = conv(z) + pos                                  # (B, C, grid, grid)
-        e = p.flatten(2).transpose(1, 2)                   # (B, tokens, C)
+        p = conv(z).permute(0, 2, 3, 1) + pos              # (B, grid, grid, C)
+        e = p.flatten(1, 2)                                # (B, tokens, C)
         return e.view(e.shape[0], self.grid, self.grid, self.out_channels)
 
     def forward(self, image: torch.Tensor):
-        # One FFT for all bands.
-        spectrum = torch.fft.fft2(image, dim=(-2, -1), norm=self.fft_norm)
+        # One shifted FFT shared by all bands.  This is fixed preprocessing,
+        # so it is excluded from autograd.
+        with torch.no_grad():
+            spectrum = torch.fft.fft2(image, dim=(-2, -1),
+                                      norm=self.fft_norm)
+            spectrum = torch.fft.fftshift(spectrum, dim=(-2, -1))
         embeddings = [self._embedding(spectrum, i)
                       for i in range(self.num_experts)]
 
@@ -1095,10 +1089,7 @@ def _build_sam(image_size, num_classes, checkpoint=None,
                out_hw=256, use_fft_branch=False, use_fa=False,
                use_moe=False, fusion_mode='all', fa_rank=4,
                moe_num_experts=8, moe_top_k=2,
-               moe_filter_type='butterworth', moe_filter_mode='select',
-               moe_butterworth_order=4, moe_gaussian_sigma=1.0, reverse=True,
-               moe_fft_norm='ortho', moe_fftshift=True,
-               moe_use_log_magnitude=True, moe_use_phase=True,
+               moe_filter_type='gaussian', moe_filter_mode='select',
                moe_patch_size=16, moe_patch_out_channels=768,
                moe_patch_shared=False, moe_pos_embed_shared=False,
                moe_expert_hidden=1024, moe_noise_train_only=True,
@@ -1118,10 +1109,6 @@ def _build_sam(image_size, num_classes, checkpoint=None,
         image_size=image_size, in_chans=3,
         num_experts=moe_num_experts, top_k=moe_top_k,
         filter_type=moe_filter_type, filter_mode=moe_filter_mode,
-        butterworth_order=moe_butterworth_order,
-        gaussian_sigma=moe_gaussian_sigma, reverse=reverse,
-        fft_norm=moe_fft_norm, fftshift=moe_fftshift,
-        use_log_magnitude=moe_use_log_magnitude, use_phase=moe_use_phase,
         patch_size=moe_patch_size, out_channels=moe_patch_out_channels,
         patch_shared=moe_patch_shared, pos_embed_shared=moe_pos_embed_shared,
         expert_hidden=moe_expert_hidden, noise_train_only=moe_noise_train_only,
@@ -1172,11 +1159,7 @@ def build_sam_novel2(checkpoint=None, image_size=256,
                      use_fft_branch=False, use_fa=False, use_moe=False,
                      fusion_mode='all', fa_rank=4,
                      moe_num_experts=8, moe_top_k=2,
-                     moe_filter_type='butterworth', moe_filter_mode='select',
-                     moe_butterworth_order=4, moe_gaussian_sigma=1.0,
-                     reverse=True,
-                     moe_fft_norm='ortho', moe_fftshift=True,
-                     moe_use_log_magnitude=True, moe_use_phase=True,
+                     moe_filter_type='gaussian', moe_filter_mode='select',
                      moe_patch_size=16, moe_patch_out_channels=768,
                      moe_patch_shared=False, moe_pos_embed_shared=False,
                      moe_expert_hidden=1024, moe_noise_train_only=True,
@@ -1189,11 +1172,6 @@ def build_sam_novel2(checkpoint=None, image_size=256,
         fusion_mode=fusion_mode, fa_rank=fa_rank,
         moe_num_experts=moe_num_experts, moe_top_k=moe_top_k,
         moe_filter_type=moe_filter_type, moe_filter_mode=moe_filter_mode,
-        moe_butterworth_order=moe_butterworth_order,
-        moe_gaussian_sigma=moe_gaussian_sigma, reverse=reverse,
-        moe_fft_norm=moe_fft_norm, moe_fftshift=moe_fftshift,
-        moe_use_log_magnitude=moe_use_log_magnitude,
-        moe_use_phase=moe_use_phase,
         moe_patch_size=moe_patch_size,
         moe_patch_out_channels=moe_patch_out_channels,
         moe_patch_shared=moe_patch_shared,

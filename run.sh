@@ -217,10 +217,11 @@ export PYTHONHASHSEED=42
 
 # ========== DG SAM-novel2 (SAM + LoRA r=8 + MBPFMoE + FA) ==========
 # Phase 1: hyperparameter grid (prefix hyper_).  All cases use MBPFMoE + FA,
-# reverse=True, select, lmd_imp=0.1, lmd_load=0.1.  Grid axes:
-#   num_experts    : 8, 12, 16
-#   gaussian_sigma : 0.5, 1.0, 2.0  (x half-bandwidth)
-#   -> 3 x 3 = 9 cases per seed, both combos, all 3 sources.
+# lmd_imp=0.1, lmd_load=0.1.  Grid axes:
+#   filter_mode : neglect, select (default select)
+#   num_experts : 8, 12, 16
+#   filter_type : ideal, butterworth, gaussian (default gaussian)
+#   -> 2 x 3 x 3 = 18 cases per seed, both combos, all 3 sources.
 #
 # Phase 2: pick the best case by mean OOD test Dice across the 3 seeds.
 #

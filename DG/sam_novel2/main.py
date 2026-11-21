@@ -58,7 +58,7 @@ def run_single_source(combo, source, targets, cfg, runner):
     print(f'Combo: {combo}')
     print(f'Backbone: vit_b + LoRA (rank {cfg["rank"]})')
     print(f'Fusion: {RUN_TAG} | filter={cfg["moe_filter_type"]}/'
-          f'{cfg["moe_filter_mode"]} | reverse={cfg["reverse"]}')
+          f'{cfg["moe_filter_mode"]}')
     print(f'MoE: N={cfg["moe_num_experts"]} K={cfg["moe_top_k"]} '
           f'lmd_load={cfg["lmd_load"]} lmd_imp={cfg["lmd_imp"]}')
     print(f'Source: {source}')
@@ -82,12 +82,6 @@ def run_single_source(combo, source, targets, cfg, runner):
             moe_top_k=cfg['moe_top_k'],
             moe_filter_type=cfg['moe_filter_type'],
             moe_filter_mode=cfg['moe_filter_mode'],
-            moe_butterworth_order=cfg['moe_butterworth_order'],
-            moe_gaussian_sigma=cfg['moe_gaussian_sigma'],
-            reverse=cfg['reverse'], moe_fft_norm=cfg['moe_fft_norm'],
-            moe_fftshift=cfg['moe_fftshift'],
-            moe_use_log_magnitude=cfg['moe_use_log_magnitude'],
-            moe_use_phase=cfg['moe_use_phase'],
             moe_patch_size=cfg['moe_patch_size'],
             moe_patch_out_channels=cfg['moe_patch_out_channels'],
             moe_patch_shared=cfg['moe_patch_shared'],
@@ -177,15 +171,8 @@ CONFIG = {
     'fa_rank': 4,
     'moe_num_experts': 8,
     'moe_top_k': 2,
-    'moe_filter_type': 'butterworth',
+    'moe_filter_type': 'gaussian',
     'moe_filter_mode': 'select',
-    'moe_butterworth_order': 4,
-    'moe_gaussian_sigma': 1.0,
-    'reverse': True,
-    'moe_fft_norm': 'ortho',
-    'moe_fftshift': True,
-    'moe_use_log_magnitude': True,
-    'moe_use_phase': True,
     'moe_patch_size': 16,
     'moe_patch_out_channels': 768,
     'moe_patch_shared': False,

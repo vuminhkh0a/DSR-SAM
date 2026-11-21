@@ -1,13 +1,13 @@
 """SAM-novel2 hyperparameter grid (prefix ``hyper_``).
 
-Grid (81 cases):
-    filter_mode    : select (fixed)
+Grid (18 cases):
+    filter_mode    : neglect, select (default select)
     num_experts    : 8, 12, 16
-    gaussian_sigma : 0.5, 1.0, 2.0
-    lmd_imp        : 0.1, 1.0, 2.0
-    lmd_load       : 0.1, 1.0, 2.0
+    filter_type    : ideal, butterworth, gaussian (default gaussian)
+    lmd_imp        : 0.1 (fixed)
+    lmd_load       : 0.1 (fixed)
 
-Every case uses MBPFMoE + FA with ``reverse=True``.  The grid is run on both
+Every case uses MBPFMoE + FA.  The grid is run on both
 dataset combos and all three sources of each combo.  One log/results file is
 written per seed; one weight file per seed is overwritten after every case.
 

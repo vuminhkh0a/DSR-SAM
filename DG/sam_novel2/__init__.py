@@ -6,12 +6,11 @@ Baseline:
 
 MBPFMoE:
     One multi-band-pass filter mixture-of-experts branch at the beginning.
-    Each of N radial rings filters the image FFT.  By default the filtered
-    spectrum is inverted back to a real 3-channel image (``reverse=True``,
-    butterworth band-pass), then per-band patch and positional embeddings
-    feed a noisy top-K MoE with learned per-expert ``W_noise``.  With
-    ``reverse=False`` the branch keeps log-magnitude and raw phase (3+3
-    channels) instead.
+    Each of N radial rings filters the image FFT using:
+    FFT -> fftshift -> shifted mask -> ifftshift -> iFFT(real).
+    The resulting 3-channel band-pass image is patch-embedded, then per-band
+    positional embeddings feed a noisy top-K MoE with learned per-expert
+    ``W_noise``.
 
 FA:
     12 frequency adapters (LayerNorm -> 768/r -> GELU -> 768) with no

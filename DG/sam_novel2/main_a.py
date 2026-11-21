@@ -9,7 +9,7 @@ Cases:
 
 The modules-on cases use the hyperparameter winner written by the
 hyperparameter phase (``logs_results/sam_novel2_hyper_best.json``).  If that
-file is missing, a reference Gaussian/select/N=8/sigma=1.0 config is used.
+file is missing, a reference Gaussian/select/N=8 config is used.
 
 Usage (from y_DG/):
     SEED=42 python3 -u -m DG.sam_novel2.main_a
