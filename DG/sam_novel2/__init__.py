@@ -6,11 +6,12 @@ Baseline:
 
 MBPFMoE:
     One multi-band-pass filter mixture-of-experts branch at the beginning.
-    Each of N radial rings filters the image FFT.  By default the branch keeps
-    log-magnitude and raw phase (3+3 channels), applies per-band patch and
-    positional embeddings, and routes the tokens through a noisy top-K MoE
-    with learned per-expert ``W_noise``.  ``reverse=False`` by default (no
-    inverse FFT); ``reverse=True`` uses the real inverse-filtered image.
+    Each of N radial rings filters the image FFT.  By default the filtered
+    spectrum is inverted back to a real 3-channel image (``reverse=True``,
+    butterworth band-pass), then per-band patch and positional embeddings
+    feed a noisy top-K MoE with learned per-expert ``W_noise``.  With
+    ``reverse=False`` the branch keeps log-magnitude and raw phase (3+3
+    channels) instead.
 
 FA:
     12 frequency adapters (LayerNorm -> 768/r -> GELU -> 768) with no
@@ -23,6 +24,8 @@ Loss:
     ``lmd_load = lmd_imp = 0.1``.
 
 Entry points:
-    DG/sam_novel2/main.py   -> full ``fa_moe`` model
-    DG/sam_novel2/main_a.py -> 4-case ablation
+    DG/sam_novel2/main.py        -> full ``fa_moe`` model
+    DG/sam_novel2/main_h.py      -> hyperparameter grid (prefix ``hyper_``)
+    DG/sam_novel2/main_a.py      -> ablation study (prefix ``ablation_``)
+    DG/sam_novel2/run_studies.py -> hyper grid -> best selection -> ablation
 """

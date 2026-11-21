@@ -13,10 +13,12 @@ The baseline is the plain SAM ViT-B image encoder/decoder used by
 New modules (all optional via config):
 
   * MBPFMoE: one multi-band-pass filter mixture-of-experts branch at the
-    beginning.  Each of N rings filters the image FFT; the branch keeps
-    log-magnitude and raw phase for each RGB channel, applies a per-band
-    patch embedding and positional embedding, and routes the resulting
-    tokens through a noisy top-K MoE (learned per-expert ``W_noise``).
+    beginning.  Each of N radial rings filters the image FFT; by default the
+    filtered spectrum is inverted back to a real 3-channel image
+    (``reverse=True``), then a per-band patch embedding and positional
+    embedding produce tokens that are routed through a noisy top-K MoE
+    (learned per-expert ``W_noise``).  With ``reverse=False`` the branch
+    instead keeps log-magnitude and raw phase (6 channels).
   * FA: 12 frequency adapters (LayerNorm -> 768/r -> GELU -> 768, no
     residual).  ``a_0 = FA_0(f_moe)``, ``a_i = FA_i(a_{i-1})``, and the
     output of ViT block i is augmented with ``a_i``.
@@ -35,6 +37,11 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from utils.seed import deterministic_warn_only
+
+
+# SAM ViT-B: blocks 2, 5, 8 and 11 use global attention (window_size=0);
+# the remaining blocks use 14x14 windowed attention.
+_GLOBAL_ATTN_INDEXES = (2, 5, 8, 11)
 
 
 # ============================================================
@@ -217,7 +224,8 @@ def _normalized_radius(h: int, w: int, dtype: torch.dtype = torch.float32) -> to
 
 
 def _band_response(r: torch.Tensor, r1: float, r2: float,
-                   family: str = 'ideal', order: int = 4) -> torch.Tensor:
+                   family: str = 'butterworth', order: int = 4,
+                   gaussian_sigma: float = 1.0) -> torch.Tensor:
     """Radial band-pass response for the closed band r1 <= r <= r2."""
     if family == 'ideal':
         return ((r >= r1) & (r <= r2)).to(r.dtype)
@@ -232,7 +240,7 @@ def _band_response(r: torch.Tensor, r1: float, r2: float,
 
     if family == 'gaussian':
         center = 0.5 * (r1 + r2)
-        sigma = 0.5 * (r2 - r1)
+        sigma = gaussian_sigma * 0.5 * (r2 - r1)
         if sigma <= 0.0:
             return torch.zeros_like(r)
         return torch.exp(-0.5 * ((r - center) / sigma) ** 2)
@@ -242,21 +250,26 @@ def _band_response(r: torch.Tensor, r1: float, r2: float,
 
 
 def build_band_masks(num_bands: int, image_size: int,
-                     filter_type: str = 'ideal', filter_mode: str = 'neglect',
-                     order: int = 4) -> torch.Tensor:
+                     filter_type: str = 'butterworth',
+                     filter_mode: str = 'select',
+                     order: int = 4,
+                     gaussian_sigma: float = 1.0) -> torch.Tensor:
     """Return ``(N, 1, H, W)`` fixed radial masks.
 
     ``filter_mode='neglect'`` keeps everything except the ring (band-stop);
     ``filter_mode='select'`` keeps only the ring (band-pass).
+    ``gaussian_sigma`` scales the Gaussian sigma relative to half-bandwidth.
     """
     if num_bands < 1:
         raise ValueError(f'num_bands must be >= 1, got {num_bands}')
+    if gaussian_sigma <= 0.0:
+        raise ValueError(f'gaussian_sigma must be > 0, got {gaussian_sigma}')
     r = _normalized_radius(image_size, image_size)
     edges = torch.linspace(0.0, 1.0, num_bands + 1, dtype=r.dtype)
     masks = []
     for i in range(num_bands):
         r1, r2 = float(edges[i]), float(edges[i + 1])
-        response = _band_response(r, r1, r2, filter_type, order)
+        response = _band_response(r, r1, r2, filter_type, order, gaussian_sigma)
         if filter_mode == 'neglect':
             mask = 1.0 - response
         elif filter_mode == 'select':
@@ -296,12 +309,13 @@ class MBPFMoE(nn.Module):
 
     The input image is transformed to the Fourier domain once per forward.
     Each of ``num_experts`` radial masks produces one filtered spectrum.  By
-    default (``reverse=False``) the branch keeps ``log1p(abs(X_i))`` and
-    ``angle(X_i)`` for every RGB channel (6 channels), applies a per-band
-    ``Conv2d(6, out_channels, patch_size, patch_size)`` and a per-band learned
-    positional embedding, and feeds the resulting tokens directly to the
-    noisy top-K MoE.  With ``reverse=True`` the filtered spectrum is inverted
-    and the real 3-channel image is used instead (patch conv 3 -> out_channels).
+    default (``reverse=True``) the filtered spectrum is inverted back to the
+    real 3-channel image, so each band behaves as a band-pass filtered image
+    (patch conv 3 -> out_channels).  With ``reverse=False`` the branch keeps
+    ``log1p(abs(X_i))`` and ``angle(X_i)`` for every RGB channel (6 channels),
+    applies a per-band ``Conv2d(6, out_channels, patch_size, patch_size)`` and
+    a per-band learned positional embedding instead.  In both cases the
+    resulting tokens feed the noisy top-K MoE.
 
     The MoE uses per-expert gates and per-expert learned noise scales:
 
@@ -315,8 +329,9 @@ class MBPFMoE(nn.Module):
 
     def __init__(self, image_size: int = 256, in_chans: int = 3,
                  num_experts: int = 8, top_k: int = 2,
-                 filter_type: str = 'ideal', filter_mode: str = 'neglect',
-                 butterworth_order: int = 4, reverse: bool = False,
+                 filter_type: str = 'butterworth', filter_mode: str = 'select',
+                 butterworth_order: int = 4, gaussian_sigma: float = 1.0,
+                 reverse: bool = True,
                  fft_norm: str = 'ortho', fftshift: bool = True,
                  use_log_magnitude: bool = True, use_phase: bool = True,
                  patch_size: int = 16, out_channels: int = 768,
@@ -346,11 +361,13 @@ class MBPFMoE(nn.Module):
         self.noise_train_only = bool(noise_train_only)
         self.cv_eps = float(cv_eps)
         self.use_moe = bool(use_moe)
+        self.gaussian_sigma = float(gaussian_sigma)
 
         self.register_buffer(
             'band_masks',
             build_band_masks(self.num_experts, self.image_size,
-                             filter_type, filter_mode, butterworth_order),
+                             filter_type, filter_mode, butterworth_order,
+                             self.gaussian_sigma),
             persistent=False,
         )
 
@@ -492,7 +509,6 @@ class ImageEncoderViT(nn.Module):
                  norm_layer: Type[nn.Module] = nn.LayerNorm, act_layer: Type[nn.Module] = nn.GELU,
                  use_abs_pos: bool = True, use_rel_pos: bool = False,
                  rel_pos_zero_init: bool = True, window_size: int = 0,
-                 global_attn_indexes: Tuple[int, ...] = (),
                  use_fft_branch: bool = False, use_fa: bool = False,
                  fusion_mode: str = 'all', fa_rank: int = 4,
                  mbpfmoe_kwargs: Optional[dict] = None) -> None:
@@ -532,7 +548,7 @@ class ImageEncoderViT(nn.Module):
             block = Block(dim=embed_dim, num_heads=num_heads, mlp_ratio=mlp_ratio,
                           qkv_bias=qkv_bias, norm_layer=norm_layer, act_layer=act_layer,
                           use_rel_pos=use_rel_pos, rel_pos_zero_init=rel_pos_zero_init,
-                          window_size=window_size if i not in global_attn_indexes else 0,
+                          window_size=window_size if i not in _GLOBAL_ATTN_INDEXES else 0,
                           input_size=(self.vit_size, self.vit_size))
             self.blocks.append(block)
         self.neck = nn.Sequential(
@@ -900,12 +916,6 @@ class MaskDecoder(nn.Module):
 # LoRA module (q/v projections)
 # ============================================================
 
-
-
-# ============================================================
-# LoRA module (q/v projections)
-# ============================================================
-
 class _LoRA_qkv(nn.Module):
     """qkv projection with LoRA increments on the q and v subspaces."""
 
@@ -1048,21 +1058,7 @@ class Sam(nn.Module):
 # Builders
 # ============================================================
 
-VIT_CONFIGS = {
-    'vit_b': dict(
-        encoder_embed_dim=768, encoder_depth=12, encoder_num_heads=12,
-        encoder_global_attn_indexes=[2, 5, 8, 11],
-    ),
-    'vit_h': dict(
-        encoder_embed_dim=1280, encoder_depth=32, encoder_num_heads=16,
-        encoder_global_attn_indexes=[7, 15, 23, 31],
-    ),
-}
-
-
-def _load_from(sam, state_dict, image_size, vit_patch_size,
-               encoder_global_attn_indexes):
-    ega = encoder_global_attn_indexes
+def _load_from(sam, state_dict, image_size, vit_patch_size):
     sam_dict = sam.state_dict()
     except_keys = ['mask_tokens', 'output_hypernetworks_mlps', 'iou_prediction_head']
     new_state_dict = {k: v for k, v in state_dict.items()
@@ -1082,7 +1078,7 @@ def _load_from(sam, state_dict, image_size, vit_patch_size,
     global_rel_pos_keys = []
     for rel_pos_key in rel_pos_keys:
         num = int(rel_pos_key.split('.')[2])
-        if num in ega:
+        if num in _GLOBAL_ATTN_INDEXES:
             global_rel_pos_keys.append(rel_pos_key)
     for k in global_rel_pos_keys:
         rel_pos_params = new_state_dict[k]
@@ -1095,31 +1091,35 @@ def _load_from(sam, state_dict, image_size, vit_patch_size,
     sam.load_state_dict(sam_dict)
 
 
-def _build_sam(image_size, num_classes, checkpoint=None, model_type='vit_b',
+def _build_sam(image_size, num_classes, checkpoint=None,
                out_hw=256, use_fft_branch=False, use_fa=False,
                use_moe=False, fusion_mode='all', fa_rank=4,
                moe_num_experts=8, moe_top_k=2,
-               moe_filter_type='ideal', moe_filter_mode='neglect',
-               moe_butterworth_order=4, reverse=False,
+               moe_filter_type='butterworth', moe_filter_mode='select',
+               moe_butterworth_order=4, moe_gaussian_sigma=1.0, reverse=True,
                moe_fft_norm='ortho', moe_fftshift=True,
                moe_use_log_magnitude=True, moe_use_phase=True,
                moe_patch_size=16, moe_patch_out_channels=768,
                moe_patch_shared=False, moe_pos_embed_shared=False,
                moe_expert_hidden=1024, moe_noise_train_only=True,
                moe_cv_eps=1e-10):
+    # Fixed SAM ViT-B configuration.
+    encoder_embed_dim = 768
+    encoder_depth = 12
+    encoder_num_heads = 12
     prompt_embed_dim = 256
     vit_patch_size = 16
     image_embedding_size = image_size // vit_patch_size
     if int(out_hw) != int(image_size):
         raise ValueError(f'out_hw ({out_hw}) must equal image_size '
                          f'({image_size}) because postprocess_masks is bypassed')
-    cfg = dict(VIT_CONFIGS[model_type])
 
     mbpfmoe_kwargs = dict(
         image_size=image_size, in_chans=3,
         num_experts=moe_num_experts, top_k=moe_top_k,
         filter_type=moe_filter_type, filter_mode=moe_filter_mode,
-        butterworth_order=moe_butterworth_order, reverse=reverse,
+        butterworth_order=moe_butterworth_order,
+        gaussian_sigma=moe_gaussian_sigma, reverse=reverse,
         fft_norm=moe_fft_norm, fftshift=moe_fftshift,
         use_log_magnitude=moe_use_log_magnitude, use_phase=moe_use_phase,
         patch_size=moe_patch_size, out_channels=moe_patch_out_channels,
@@ -1130,12 +1130,11 @@ def _build_sam(image_size, num_classes, checkpoint=None, model_type='vit_b',
 
     sam = Sam(
         image_encoder=ImageEncoderViT(
-            depth=cfg['encoder_depth'], embed_dim=cfg['encoder_embed_dim'],
+            depth=encoder_depth, embed_dim=encoder_embed_dim,
             img_size=image_size, mlp_ratio=4,
             norm_layer=partial(nn.LayerNorm, eps=1e-6),
-            num_heads=cfg['encoder_num_heads'], patch_size=vit_patch_size,
+            num_heads=encoder_num_heads, patch_size=vit_patch_size,
             qkv_bias=True, use_rel_pos=True,
-            global_attn_indexes=cfg['encoder_global_attn_indexes'],
             window_size=14, out_chans=prompt_embed_dim,
             use_fft_branch=use_fft_branch, use_fa=use_fa,
             fusion_mode=fusion_mode, fa_rank=fa_rank,
@@ -1164,34 +1163,34 @@ def _build_sam(image_size, num_classes, checkpoint=None, model_type='vit_b',
     if checkpoint is not None:
         with open(checkpoint, 'rb') as f:
             state_dict = torch.load(f, map_location='cpu', weights_only=True)
-        _load_from(sam, state_dict, image_size, vit_patch_size,
-                   cfg['encoder_global_attn_indexes'])
+        _load_from(sam, state_dict, image_size, vit_patch_size)
     return sam, image_embedding_size
 
 
-def build_sam_novel2(checkpoint=None, model_type='vit_b', image_size=256,
+def build_sam_novel2(checkpoint=None, image_size=256,
                      num_classes=1, rank=8, out_hw=256,
                      use_fft_branch=False, use_fa=False, use_moe=False,
                      fusion_mode='all', fa_rank=4,
                      moe_num_experts=8, moe_top_k=2,
-                     moe_filter_type='ideal', moe_filter_mode='neglect',
-                     moe_butterworth_order=4, reverse=False,
+                     moe_filter_type='butterworth', moe_filter_mode='select',
+                     moe_butterworth_order=4, moe_gaussian_sigma=1.0,
+                     reverse=True,
                      moe_fft_norm='ortho', moe_fftshift=True,
                      moe_use_log_magnitude=True, moe_use_phase=True,
                      moe_patch_size=16, moe_patch_out_channels=768,
                      moe_patch_shared=False, moe_pos_embed_shared=False,
                      moe_expert_hidden=1024, moe_noise_train_only=True,
                      moe_cv_eps=1e-10):
-    """Build SAM ViT-B + LoRA (rank 8) with optional MBPFMoE and FA."""
-    assert model_type in VIT_CONFIGS
+    """Build the fixed SAM ViT-B + LoRA (rank 8) model with optional MBPFMoE and FA."""
     sam, _ = _build_sam(
         image_size=image_size, num_classes=num_classes,
-        checkpoint=checkpoint, model_type=model_type, out_hw=out_hw,
+        checkpoint=checkpoint, out_hw=out_hw,
         use_fft_branch=use_fft_branch, use_fa=use_fa, use_moe=use_moe,
         fusion_mode=fusion_mode, fa_rank=fa_rank,
         moe_num_experts=moe_num_experts, moe_top_k=moe_top_k,
         moe_filter_type=moe_filter_type, moe_filter_mode=moe_filter_mode,
-        moe_butterworth_order=moe_butterworth_order, reverse=reverse,
+        moe_butterworth_order=moe_butterworth_order,
+        moe_gaussian_sigma=moe_gaussian_sigma, reverse=reverse,
         moe_fft_norm=moe_fft_norm, moe_fftshift=moe_fftshift,
         moe_use_log_magnitude=moe_use_log_magnitude,
         moe_use_phase=moe_use_phase,

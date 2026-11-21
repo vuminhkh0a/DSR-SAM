@@ -216,34 +216,40 @@ export PYTHONHASHSEED=42
 # fi
 
 # ========== DG SAM-novel2 (SAM + LoRA r=8 + MBPFMoE + FA) ==========
-# Full model (fa_moe) on both dataset combos:
-#   nohup python3 -u -m DG.sam_novel2.main > logs_results/log_sam_novel2_full.txt 2>&1 &
+# Phase 1: hyperparameter grid (prefix hyper_).  All cases use MBPFMoE + FA,
+# reverse=True, select, lmd_imp=0.1, lmd_load=0.1.  Grid axes:
+#   num_experts    : 8, 12, 16
+#   gaussian_sigma : 0.5, 1.0, 2.0  (x half-bandwidth)
+#   -> 3 x 3 = 9 cases per seed, both combos, all 3 sources.
 #
-# 4-case ablation, 3 seed processes. Each process runs both combos
-# (ovarian + breast), all 4 cases, all 3 sources per combo, and keeps ONE
-# weight file per seed (overwritten after every case/source):
-#   logs_results/log_sam_novel2_seed<seed>.txt
-#   logs_results/results_sam_novel2_seed<seed>.json
+# Phase 2: pick the best case by mean OOD test Dice across the 3 seeds.
+#
+# Phase 3: ablation (prefix ablation_), using the winning hyperparameters:
+#   ablation_sam_lora, ablation_moe_fa_limp_lload, ablation_moe_fa_limp_only,
+#   ablation_moe_fa_lload_only, ablation_moe_fa_no_aux.
+#
+# 3 seed processes per phase.  Each seed writes ONE log + ONE results file per
+# phase, and ONE weight file total (overwritten after every case/source):
+#   logs_results/log_sam_novel2_hyper_seed<seed>.txt
+#   logs_results/results_sam_novel2_hyper_seed<seed>.json
+#   logs_results/log_sam_novel2_ablation_seed<seed>.txt
+#   logs_results/results_sam_novel2_ablation_seed<seed>.json
+#   logs_results/sam_novel2_hyper_best.json
 #   weights/sam_novel2/sam_novel2_seed<seed>_s_<source>_t_all_<case>_best.pth
 #
 OUT_DIR="logs_results"
 mkdir -p "$OUT_DIR"
-for SEED in 42 0 100; do
-    setsid nohup env \
-        PYTHONHASHSEED="$SEED" \
-        SEED="$SEED" \
-        PROMPT_METHOD="gt" \
-        SAM_NOVEL2_RESULTS_FILE="${OUT_DIR}/results_sam_novel2_seed${SEED}.json" \
-        python3 -u -m DG.sam_novel2.main_a \
-        < /dev/null > "${OUT_DIR}/log_sam_novel2_seed${SEED}.txt" 2>&1 &
-done
+setsid nohup env \
+    PYTHONHASHSEED=42 \
+    PROMPT_METHOD="gt" \
+    python3 -u -m DG.sam_novel2.run_studies \
+    < /dev/null > "${OUT_DIR}/log_sam_novel2_studies.txt" 2>&1 &
 
-# Each run is in its own session (setsid), so Ctrl-C here only stops the tail.
+# The orchestrator is in its own session, so Ctrl-C here only stops the tail.
 if [ "${TAIL_LOGS:-1}" = "1" ]; then
-    echo "Tailing SAM-novel2 ablation logs (Ctrl-C stops tailing, not the runs)"
-    tail -f "${OUT_DIR}/log_sam_novel2_seed42.txt" \
-            "${OUT_DIR}/log_sam_novel2_seed0.txt" \
-            "${OUT_DIR}/log_sam_novel2_seed100.txt"
+    echo "Tailing SAM-novel2 orchestration log (Ctrl-C stops tailing, not the runs)"
+    tail -f "${OUT_DIR}/log_sam_novel2_studies.txt"
 else
-    echo "Launched SAM-novel2 ablation. Logs: ${OUT_DIR}/log_sam_novel2_seed*.txt"
+    echo "Launched SAM-novel2 hyperparameter + ablation studies."
+    echo "Orchestration log: ${OUT_DIR}/log_sam_novel2_studies.txt"
 fi

@@ -1,0 +1,18 @@
+{
+  "tag": "hyper_select_n12_sig0p5",
+  "mean_ood_dice": 89.17777777777778,
+  "num_ood_rows": 36,
+  "config": {
+    "moe_filter_type": "gaussian",
+    "moe_filter_mode": "select",
+    "moe_num_experts": 12,
+    "moe_gaussian_sigma": 0.5,
+    "lmd_imp": 0.1,
+    "lmd_load": 0.1,
+    "tag": "hyper_select_n12_sig0p5",
+    "use_fft_branch": true,
+    "use_fa": true,
+    "use_moe": true,
+    "fusion_mode": "all"
+  }
+}

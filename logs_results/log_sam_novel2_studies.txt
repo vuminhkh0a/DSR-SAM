@@ -1,0 +1,7 @@
+# SAM-novel2 studies | seeds=(42, 0, 100)
+# Hyper grid: 9 cases per seed
+# Ablation  : 5 cases per seed (using the hyperparameter winner)
+# Best hyperparameters: hyper_select_n12_sig0p5
+# Mean OOD Dice: 89.1778 (36 OOD rows across 3 seeds)
+# Winner written to logs_results/sam_novel2_hyper_best.json
+ablation phase failed: [(1230033, 1), (1230034, 1), (1230035, 1)]

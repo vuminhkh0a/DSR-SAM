@@ -56,7 +56,7 @@ def run_single_source(combo, source, targets, cfg, runner):
     print(f'\n{"=" * 70}')
     print('TRAINING')
     print(f'Combo: {combo}')
-    print(f'Backbone: {cfg["model_type"]} + LoRA (rank {cfg["rank"]})')
+    print(f'Backbone: vit_b + LoRA (rank {cfg["rank"]})')
     print(f'Fusion: {RUN_TAG} | filter={cfg["moe_filter_type"]}/'
           f'{cfg["moe_filter_mode"]} | reverse={cfg["reverse"]}')
     print(f'MoE: N={cfg["moe_num_experts"]} K={cfg["moe_top_k"]} '
@@ -72,7 +72,7 @@ def run_single_source(combo, source, targets, cfg, runner):
         device = cfg['device']
 
         model = build_sam_novel2(
-            checkpoint=cfg['checkpoint'], model_type=cfg['model_type'],
+            checkpoint=cfg['checkpoint'],
             image_size=cfg['image_size'], num_classes=cfg['num_classes'],
             rank=cfg['rank'], out_hw=cfg['out_hw'],
             use_fft_branch=cfg['use_fft_branch'], use_fa=cfg['use_fa'],
@@ -83,6 +83,7 @@ def run_single_source(combo, source, targets, cfg, runner):
             moe_filter_type=cfg['moe_filter_type'],
             moe_filter_mode=cfg['moe_filter_mode'],
             moe_butterworth_order=cfg['moe_butterworth_order'],
+            moe_gaussian_sigma=cfg['moe_gaussian_sigma'],
             reverse=cfg['reverse'], moe_fft_norm=cfg['moe_fft_norm'],
             moe_fftshift=cfg['moe_fftshift'],
             moe_use_log_magnitude=cfg['moe_use_log_magnitude'],
@@ -133,7 +134,7 @@ def run_single_source(combo, source, targets, cfg, runner):
                 model, target, device,
                 image_size=cfg['image_size'], batch_size=cfg['batch_size'],
                 num_workers=cfg['num_workers'], pin_memory=cfg['pin_memory'],
-                source_name=source, model_type=cfg['model_type'],
+                source_name=source,
                 write_results=True, weight_tag='best',
                 prompt_method=cfg['prompt_method'],
                 yolo_size=cfg['prompt_yolo_size'],
@@ -150,11 +151,9 @@ CONFIG = {
     'device': get_device(),
 
     'seed': ENV_SEED,
-    'n_epochs': 5,
+    'n_epochs': 100,
     'base_lr': 0.0005,
-    'warmup_period': 250,
-    'grad_clip_norm': 1.0,
-    'patience': 0,
+    'patience': 5,
 
     'num_classes': 1,
     'rank': 8,
@@ -168,7 +167,6 @@ CONFIG = {
     'phase': 'train',
     'save_last_epoch': False,
 
-    'model_type': 'vit_b',
     'checkpoint': 'weights/sam/sam_vit_b_01ec64.pth',
 
     # ---- MBPFMoE ----
@@ -179,10 +177,11 @@ CONFIG = {
     'fa_rank': 4,
     'moe_num_experts': 8,
     'moe_top_k': 2,
-    'moe_filter_type': 'ideal',
-    'moe_filter_mode': 'neglect',
+    'moe_filter_type': 'butterworth',
+    'moe_filter_mode': 'select',
     'moe_butterworth_order': 4,
-    'reverse': False,
+    'moe_gaussian_sigma': 1.0,
+    'reverse': True,
     'moe_fft_norm': 'ortho',
     'moe_fftshift': True,
     'moe_use_log_magnitude': True,

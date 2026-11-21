@@ -55,7 +55,7 @@ def _aux_terms(outputs, loss_sup, lmd_load, lmd_imp):
     return total, load, imp
 
 
-def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg, iter_num):
+def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg):
     model.train()
     running_total = 0.0
     running_sup = 0.0
@@ -63,7 +63,6 @@ def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg, iter_num):
     running_dice = 0.0
     running_load = 0.0
     running_imp = 0.0
-    lr_ = cfg['base_lr']
     lmd_load = cfg.get('lmd_load', 0.1)
     lmd_imp = cfg.get('lmd_imp', 0.1)
 
@@ -71,12 +70,6 @@ def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg, iter_num):
         images = images.to(device, non_blocking=True)
         masks = masks.to(device, non_blocking=True)
         bbox = bbox.to(device, non_blocking=True)
-
-        if iter_num < cfg['warmup_period']:
-            lr_ = cfg['base_lr'] * ((iter_num + 1) / cfg['warmup_period'])
-        for param_group in optimizer.param_groups:
-            param_group['lr'] = lr_
-        iter_num += 1
 
         optimizer.zero_grad()
         outputs = model(images, multimask_output=False,
@@ -91,18 +84,6 @@ def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg, iter_num):
             continue
 
         loss.backward()
-
-        grad_clip = cfg.get('grad_clip_norm', 1.0)
-        if grad_clip and grad_clip > 0:
-            grad_norm = torch.nn.utils.clip_grad_norm_(
-                [p for group in optimizer.param_groups for p in group['params']],
-                grad_clip)
-            if not torch.isfinite(grad_norm):
-                print(f'  [warn] non-finite gradient (norm={grad_norm.item()}); '
-                      f'skipping batch')
-                optimizer.zero_grad(set_to_none=True)
-                continue
-
         optimizer.step()
 
         running_total += loss.item()
@@ -114,8 +95,7 @@ def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg, iter_num):
 
     n = max(len(loader), 1)
     return (running_total / n, running_sup / n, running_ce / n,
-            running_dice / n, running_load / n, running_imp / n,
-            lr_, iter_num)
+            running_dice / n, running_load / n, running_imp / n)
 
 
 @torch.no_grad()
@@ -162,7 +142,7 @@ def train_sam_novel2(model, train_loader, val_loader, device, cfg):
     prefix = cfg['prefix']
     n_epochs = cfg['n_epochs']
     base_lr = cfg['base_lr']
-    patience = cfg.get('patience', 0)
+    patience = cfg.get('patience', 5)
     lmd_load = cfg.get('lmd_load', 0.1)
     lmd_imp = cfg.get('lmd_imp', 0.1)
 
@@ -175,7 +155,6 @@ def train_sam_novel2(model, train_loader, val_loader, device, cfg):
         filter(lambda p: p.requires_grad, model.parameters()),
         lr=base_lr, betas=(0.9, 0.999), weight_decay=0.1)
 
-    iter_num = 0
     best_val_total = float('inf')
     epochs_no_improve = 0
     start_time = time.time()
@@ -187,8 +166,8 @@ def train_sam_novel2(model, train_loader, val_loader, device, cfg):
         sys.stdout.flush()
 
         (train_total, train_sup, train_ce, train_dice, train_load,
-         train_imp, lr_now, iter_num) = train_one_epoch(
-            model, train_loader, device, optimizer, seg_loss, cfg, iter_num)
+         train_imp) = train_one_epoch(
+            model, train_loader, device, optimizer, seg_loss, cfg)
         (val_total, val_sup, val_dice, val_iou, val_prec, val_rec,
          val_hd95) = validate_epoch(
             model, val_loader, device, lmd_load=lmd_load, lmd_imp=lmd_imp)
@@ -216,7 +195,7 @@ def train_sam_novel2(model, train_loader, val_loader, device, cfg):
               f'Best Val Loss: {best_val_total:.4f}')
         print(f'  Dice: {val_dice:.2f}  IoU: {val_iou:.2f}  '
               f'Prec: {val_prec:.2f}  Rec: {val_rec:.2f}  HD95: {val_hd95:.2f}')
-        print(f'  Lr: {lr_now:.6f}')
+        print(f'  Lr: {base_lr:.6f}')
         print(f'  Time: {format_duration(epoch_time)} | '
               f'Avg: {format_duration(avg_time)} | '
               f'Elapsed: {format_duration(elapsed)} | '

@@ -57,7 +57,7 @@ def save_results_exact(name, results_dict, file_path):
 @torch.no_grad()
 def test_sam_novel2_on_target(model, target_name, device, image_size, batch_size,
                               num_workers, pin_memory, source_name,
-                              model_type='vit_b', write_results=False,
+                              write_results=False,
                               weight_tag='best', prompt_method='gt',
                               yolo_size='m', model_tag='sam_novel2',
                               results_file=None, result_name=None):
@@ -98,7 +98,7 @@ def test_sam_novel2_on_target(model, target_name, device, image_size, batch_size
     avg_hd95 = running_hd95 / n
 
     if result_name is None:
-        result_name = (f'{model_type}_{model_tag}_s_{source_name}'
+        result_name = (f'vit_b_{model_tag}_s_{source_name}'
                        f'_t_{target_name}_{weight_tag}')
 
     print(f'[weight: {weight_tag}] Target {target_name} | Dice: {avg_dice:.2f} | '
