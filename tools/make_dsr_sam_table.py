@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the DSR-SAM study tables from results.json into result_dsr_sam.tex.
+"""Build the DSR-SAM study tables from logs_results/results.json into result_dsr_sam.tex.
 
 Reads the three seed runs per case (seeds 42, 0, 100) of the
 ``dsr_sam_study`` sweep in DG/sota/run_sota.py:
@@ -19,7 +19,7 @@ import statistics
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RESULTS_PATH = ROOT / 'results.json'
+RESULTS_PATH = ROOT / 'logs_results/results.json'
 TEX_DIR = ROOT / 'tex'
 OUT_PATH = TEX_DIR / 'result_dsr_sam.tex'
 TEX_DIR.mkdir(parents=True, exist_ok=True)
@@ -166,7 +166,7 @@ def delta_rows(alpha_runs, delta_runs):
         raise SystemExit(f'Expected one (rank, alpha) in the delta study, got {combos}')
     rank, alpha = combos[0]
     if ('ON', rank, alpha, TARGETS[0]) not in delta_runs:
-        raise SystemExit('Missing deltaON rows in results.json')
+        raise SystemExit('Missing deltaON rows in logs_results/results.json')
     for target in TARGETS:
         if (alpha, rank, target) not in alpha_runs:
             raise SystemExit(f'Missing deltaOFF rows for alpha={alpha}, target={target}')

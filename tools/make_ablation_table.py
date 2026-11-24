@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the DSR-SAM2 ablation table from results.json into tables.tex.
+"""Build the DSR-SAM2 ablation table from logs_results/results.json into tables.tex.
 
 Reads the three seed runs per ablation case. Both naming schemes are accepted:
   * run_sota: ..._best_yolov8x_seed42 / _seed0 / _seed100
@@ -15,7 +15,7 @@ import statistics
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RESULTS_PATH = ROOT / 'results.json'
+RESULTS_PATH = ROOT / 'logs_results/results.json'
 TEX_DIR = ROOT / 'tex'
 TABLES_PATH = TEX_DIR / 'tables.tex'
 TEX_DIR.mkdir(parents=True, exist_ok=True)
@@ -102,7 +102,7 @@ def load_runs():
     present_sources = [s for s in SOURCES
                        if any(key[1] == s for key in runs)]
     if not present_sources:
-        raise SystemExit('No dsr_sam2_ab rows found in results.json')
+        raise SystemExit('No dsr_sam2_ab rows found in logs_results/results.json')
 
     missing = []
     for tag, *_ in ABLATIONS:

@@ -23,7 +23,7 @@ RESULT_SUFFIX = ''
 
 # Results file written by save_results() when no explicit path is passed.
 # DG.sota.run_sota overrides this to give each seed process its own file.
-RESULT_FILE = 'results.json'
+RESULT_FILE = 'logs_results/results.json'
 
 def metric_dice_iou_prec_rec_hd95(y_pred, y_true, with_hd95=True, threshold=0.5, eps=1e-7):
     B, C, H, W = y_pred.shape
@@ -117,10 +117,10 @@ def results_name_prefix():
 
 
 def save_results(name, results_dict, file_path=None):
-    """Insert or update one test case in results.json (2 lines per case).
+    """Insert or update one test case in logs_results/results.json (2 lines per case).
 
     ``file_path`` defaults to the module-level ``RESULT_FILE`` (normally
-    ``results.json``); ``run_sota.py`` can point it at a per-seed file.
+    ``logs_results/results.json``); ``run_sota.py`` can point it at a per-seed file.
 
     Line 1: {"name": "<name>",
     Line 2:  "results": {"dice":.., "iou":.., "precision":.., "recall":.., "hd95":..}}
@@ -129,7 +129,7 @@ def save_results(name, results_dict, file_path=None):
     ``cpu_`` without CUDA) so runs on different GPUs stay distinguishable.
 
     Re-running the same case updates its existing entry in place instead of
-    appending a duplicate, so results.json never accumulates overlapping rows.
+    appending a duplicate, so the results file never accumulates overlapping rows.
     """
     if file_path is None:
         file_path = RESULT_FILE

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Append the YOLO-prompt SOTA segmentation tables to result_yolo.tex.
 
-The tables use the ``*_yolov8x_seed<seed>`` rows in results.json, which are
+The tables use the ``*_yolov8x_seed<seed>`` rows in logs_results/results.json, which are
 produced by ``DG/sota/run_sota.py``.  Every row is looked up by its exact
-results.json name (no fuzzy matching); the script fails loudly if a seed is
+logs_results/results.json name (no fuzzy matching); the script fails loudly if a seed is
 missing or an unexpected seed exists.
 
 For each source domain there is one table with the two cross-domain targets:
@@ -23,7 +23,7 @@ import statistics
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RESULTS_PATH = ROOT / 'results.json'
+RESULTS_PATH = ROOT / 'logs_results/results.json'
 TEX_DIR = ROOT / 'tex'
 TEX_PATH = TEX_DIR / 'result_yolo.tex'
 TEX_DIR.mkdir(parents=True, exist_ok=True)

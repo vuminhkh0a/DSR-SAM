@@ -142,7 +142,7 @@ def train_sam_novel2(model, train_loader, val_loader, device, cfg):
     prefix = cfg['prefix']
     n_epochs = cfg['n_epochs']
     base_lr = cfg['base_lr']
-    patience = cfg.get('patience', 5)
+    patience = cfg.get('patience', 20)
     lmd_load = cfg.get('lmd_load', 0.1)
     lmd_imp = cfg.get('lmd_imp', 0.1)
 

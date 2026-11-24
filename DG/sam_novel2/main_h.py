@@ -1,9 +1,11 @@
 """SAM-novel2 hyperparameter grid (prefix ``hyper_``).
 
-Grid (18 cases):
-    filter_mode    : neglect, select (default select)
-    num_experts    : 8, 12, 16
-    filter_type    : ideal, butterworth, gaussian (default gaussian)
+Grid (26 cases):
+    case 1         : hyper_sam_lora (SAM + LoRA baseline, no MBPFMoE/FA)
+    num_experts    : 8, 16, 24, 32, 40
+    top_k          : 1, 2, 3, 4, 5
+    filter_mode    : select (fixed)
+    filter_type    : gaussian (fixed)
     lmd_imp        : 0.1 (fixed)
     lmd_load       : 0.1 (fixed)
 

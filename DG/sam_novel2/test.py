@@ -107,7 +107,7 @@ def test_sam_novel2_on_target(model, target_name, device, image_size, batch_size
 
     if write_results:
         if results_file is None:
-            results_file = 'results.json'
+            results_file = 'logs_results/results.json'
         save_results_exact(result_name, {
             'dice': np.round(avg_dice, 2),
             'iou': np.round(avg_iou, 2),

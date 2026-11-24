@@ -17,7 +17,7 @@ DSR-SAM2 ablation:
     ``gt`` -> manual boxes from ``box_coords/box_coords.json`` (tag
     ``manual``), ``yolov8`` -> ``box_coords/box_coords_yolov8_<size>.json``
     (tag ``yolov8x``).
-  * results appended to ``results.json`` as
+  * results appended to ``logs_results/results.json`` as
     ``vit_b_dsr_sam2_ab2_<tag>_sam_s_<source>_t_<target>_best_<prompt>_seed<seed>``.
   * for one process per seed, set ``SOTA_SEEDS``, ``SOTA_LOG_FILE``,
     ``SOTA_RESULTS_FILE``, ``SOTA_WEIGHT_PREFIX`` and ``SOTA_WEIGHT_SUFFIX``
@@ -28,15 +28,15 @@ Usage (from ``y_DG/`` with khoa-env active):
     python3 -m DG.sota.run_sota                 # run all 3 sources
     python3 -m DG.sota.run_sota --dry-run       # print the 72-run plan only
     DSR_SAM_DATASETS=OTU python3 -m DG.sota.run_sota      # one source only
-    SOTA_SEEDS=42 SOTA_WEIGHT_SUFFIX=_seed42 SOTA_LOG_FILE=log_seed42.txt \\
-        SOTA_RESULTS_FILE=results_seed42.json python3 -m DG.sota.run_sota
+    SOTA_SEEDS=42 SOTA_WEIGHT_SUFFIX=_seed42 SOTA_LOG_FILE=logs_results/log_seed42.txt \\
+        SOTA_RESULTS_FILE=logs_results/results_seed42.json python3 -m DG.sota.run_sota
     python3 -m DG.sota.run_sota --study none    # use METHOD_SPECS instead
     python3 -m DG.sota.run_sota --study none --methods sr_sam --datasets OTU
 
-``run.sh`` launches it detached, with every line streamed to ``log.txt``:
+``run.sh`` launches it detached, with every line streamed to ``logs_results/log.txt``:
     nohup python3 -u -m DG.sota.run_sota > "$LOG_FILE" 2>&1 &
 
-Monitor:  tail -f ~/KhoaVM/y_DG/log.txt
+Monitor:  tail -f ~/KhoaVM/y_DG/logs_results/log.txt
 Stop:     pkill -f 'DG[.]sota[.]run_sota'
 """
 
@@ -62,8 +62,8 @@ import utils.metrics as metrics_utils
 #
 # Parallel-seed support (all optional, default = old single-process behavior):
 #   SOTA_SEEDS          e.g. "42" or "42,0,100"  (default 42,0,100)
-#   SOTA_LOG_FILE       log path                (default <root>/log.txt)
-#   SOTA_RESULTS_FILE   results path            (default results.json)
+#   SOTA_LOG_FILE       log path                (default <root>/logs_results/log.txt)
+#   SOTA_RESULTS_FILE   results path            (default logs_results/results.json)
 #   SOTA_PROMPT_METHOD  'gt' (manual boxes) or 'yolov8' (default 'yolov8')
 #   SOTA_PROMPT_YOLO_SIZE  YOLOv8 size for 'yolov8' prompts (default 'x')
 #   SOTA_PROMPT_TAG     suffix tag in result names (default 'yolov8x')
@@ -80,7 +80,7 @@ def _project_path(value):
 
 
 LOG_FILE = _project_path(os.environ.get('SOTA_LOG_FILE', '').strip()
-                         or 'log.txt')
+                         or 'logs_results/log.txt')
 
 # Per-process results file (keeps parallel seed runs from racing on one JSON).
 if os.environ.get('SOTA_RESULTS_FILE', '').strip():
@@ -110,7 +110,7 @@ PROMPT_FILE = ('box_coords/box_coords.json'
 
 
 def _stdout_is_log_file():
-    """True when stdout already points at LOG_FILE (run.sh ``> log.txt``)."""
+    """True when stdout already points at LOG_FILE (run.sh ``> logs_results/log.txt``)."""
     try:
         out = os.fstat(sys.stdout.fileno())
         log = os.stat(LOG_FILE)
@@ -120,7 +120,7 @@ def _stdout_is_log_file():
 
 
 def reset_log(tag='sota'):
-    """Truncate/create log.txt with a startup header (once per process)."""
+    """Truncate/create logs_results/log.txt with a startup header (once per process)."""
     ts = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     header = f'=== NEW RUN: {tag} | started {ts} ===\n'
     os.makedirs(os.path.dirname(LOG_FILE) or '.', exist_ok=True)
@@ -650,7 +650,7 @@ def main(argv=None):
     print(f'# seeds   : {list(SEEDS)}')
     print(f'# prompt  : {PROMPT_TAG} ({PROMPT_METHOD}, file {PROMPT_FILE})')
     print(f'# prompt file: {PROMPT_FILE}')
-    print(f'# results : results.json with suffix _{PROMPT_TAG}_seed<seed>')
+    print(f'# results : logs_results/results.json with suffix _{PROMPT_TAG}_seed<seed>')
     print(f'# weights : one <prefix>_best.pth per source; seeds 42->0->100 overwrite')
     print(f'#           final weight files are seed {SEEDS[-1]}; zero-shot: none')
     print(f'# log     : {LOG_FILE}')

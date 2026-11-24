@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Refresh result_dsr_sam.tex from results.json + the DSR-SAM2 ablation values.
+"""Refresh result_dsr_sam.tex from logs_results/results.json + the DSR-SAM2 ablation values.
 
 What it does (idempotent):
   * SOTA tables: replaces the DSR-SAM row in every source/target panel with the
     mean +/- sample std (ddof=1) over seeds 42/0/100 of the study config
     ``rank8 + L_tsd alpha=1e-2 + delta off``
     (``vit_b_dsr_sam_rank8_ltsdON_alpha0.01_deltaOFF_seed*.pth``), read from
-    results.json. Every other SOTA row keeps its scalar value.
+    logs_results/results.json. Every other SOTA row keeps its scalar value.
   * Ablation table: drops the Gate column and the gate-off variants
     ("No gate", "No L_CKA, no gate"), keeping the DSR-SAM2 values already
-    present in the .tex (results.json has no dsr_sam2_ab_* rows), and rewrites
+    present in the .tex (logs_results/results.json has no dsr_sam2_ab_* rows), and rewrites
     the header/caption/tabular spec for the remaining CNN/CBA/CKA/L_CKA columns.
   * Recomputes the bold best value per metric per panel (SOTA: per target;
     ablation: per source->target), using the means; HD95 uses the lowest mean.
@@ -23,7 +23,7 @@ import statistics
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RESULTS_PATH = ROOT / 'results.json'
+RESULTS_PATH = ROOT / 'logs_results/results.json'
 TEX_DIR = ROOT / 'tex'
 TEX_PATH = TEX_DIR / 'result_dsr_sam.tex'
 TEX_DIR.mkdir(parents=True, exist_ok=True)
@@ -78,7 +78,7 @@ def load_dsr_stats():
                for seed in SEEDS
                if seed not in runs.get((s, t), {})]
     if missing:
-        raise SystemExit('Missing DSR-SAM study rows in results.json:\n  '
+        raise SystemExit('Missing DSR-SAM study rows in logs_results/results.json:\n  '
                          + '\n  '.join(missing))
 
     stats = {}
@@ -111,7 +111,7 @@ def load_alpha_stats():
                for seed in SEEDS
                if seed not in runs.get((a, s, t), {})]
     if missing:
-        raise SystemExit('Missing L_tsd alpha sweep rows in results.json:\n  '
+        raise SystemExit('Missing L_tsd alpha sweep rows in logs_results/results.json:\n  '
                          + '\n  '.join(missing))
 
     stats = {}

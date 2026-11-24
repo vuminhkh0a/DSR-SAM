@@ -8,3 +8,5 @@ yolo/datasets/
 *.pyc
 log_yolo.txt
 log_yolo_smoke.txt
+AGENTS.md
+.opencode/

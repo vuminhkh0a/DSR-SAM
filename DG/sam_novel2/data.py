@@ -17,8 +17,8 @@ from utils.prompts import boxes_for_images
 
 
 DATASET_COMBOS = {
-    'ovarian': ('OTU', 'OVATUS', 'USOVA'),
     'breast': ('BUS_UC', 'BUSBRA', 'BUSI_WHU'),
+    'ovarian': ('OTU', 'OVATUS', 'USOVA'),
 }
 
 

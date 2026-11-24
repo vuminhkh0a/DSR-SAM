@@ -2,7 +2,7 @@ cd ~
 cd KhoaVM
 source khoa-env/bin/activate
 cd y_DG
-LOG_FILE="log.txt"
+LOG_FILE="logs_results/log.txt"
 
 # Silence EVERY Python warning (torch/CUDA/determinism, FutureWarning, ...).
 # Must be set before the interpreter starts; utils/seed.py's
@@ -145,104 +145,34 @@ export PYTHONHASHSEED=42
 # ========== DG UltraSAM (official checkpoint, test-only) ==========
 # nohup python3 -m DG.ultrasam.main > "$LOG_FILE" 2>&1 &
 
-# ========== YOLOv8 (vendored autogyro/yolo-V8, 8.0.8) ==========
-# Full matrix: default sizes (n,s) x 3 seeds (42,0,100) x 3 sources -> logs_results/results_yolo.json
-# Use --sizes m,l,x or --sizes n,s,m,l,x to override the default set.
-# nohup python3 -u -m yolo.main > logs_results/log_yolo.txt 2>&1 &
-#
-# Smoke: first configured size (n), seed 42, all sources, 1 epoch -> logs_results/results_yolo_smoke.json
-# nohup python3 -u -m yolo.main --smoke > logs_results/log_yolo_smoke.txt 2>&1 &
-
-# ========== DSR-SAM2 ab2 ablation — OUT-OF-DOMAIN (completed; kept for reference) ==========
-# 8 variants x all 3 sources x one seed per process, MANUAL box prompts.
-# Uncomment this block (and comment the in-domain block below) to re-run it.
-# OUT_DIR="logs_results"
-# mkdir -p "$OUT_DIR"
-# ABL_TAG="dsr_sam2_manual_ablation"
-# for SEED in 42 0 100; do
-#     setsid nohup env \
-#         CUDA_DEVICE=cuda:2 \
-#         PYTHONHASHSEED="$SEED" \
-#         SOTA_SEEDS="$SEED" \
-#         SOTA_PROMPT_METHOD="gt" \
-#         SOTA_PROMPT_TAG="manual" \
-#         SOTA_WEIGHT_PREFIX="dsr_sam2_manual_ablation_overwrite" \
-#         SOTA_WEIGHT_SUFFIX="_seed${SEED}" \
-#         SOTA_LOG_FILE="${OUT_DIR}/log_${ABL_TAG}_seed${SEED}.txt" \
-#         SOTA_RESULTS_FILE="${OUT_DIR}/results_${ABL_TAG}_seed${SEED}.json" \
-#         python3 -u -m DG.sota.run_sota \
-#         < /dev/null > "${OUT_DIR}/log_${ABL_TAG}_seed${SEED}.txt" 2>&1 &
-# done
-
-# ========== DSR-SAM2 ab2 ablation — IN-DOMAIN, 3 parallel processes ==========
-# 8 variants x all 3 sources x one seed per process; train and test on the
-# SAME source domain (source train/val -> source test).
-# MANUAL box prompts (box_coords/box_coords.json, prompt_method='gt').
-# Each process writes its own log, results file and checkpoint:
-#   logs_results/log_dsr_sam2_manual_indomain_ablation_seed<seed>.txt
-#   logs_results/results_dsr_sam2_manual_indomain_ablation_seed<seed>.json
-#   weights/dsr_sam2/vit_b_dsr_sam2_manual_indomain_ablation_overwrite_seed<seed>_best.pth
-# Result names use the suffix _manual_indomain_seed<seed> and t_<source>.
-# All three run on physical GPU 2 (CUDA_DEVICE=cuda:2). If the GPU runs out
-# of memory, lower 'batch_size' in DG/dsr_sam2/main.py or run the seeds
-# sequentially instead.
-# Disabled while the SAM-novel1 Tier-1 curated run is active.
-# OUT_DIR="logs_results"
-# mkdir -p "$OUT_DIR"
-# ABL_TAG="dsr_sam2_manual_indomain_ablation"
-# for SEED in 42 0 100; do
-#     setsid nohup env \
-#         CUDA_DEVICE=cuda:2 \
-#         PYTHONHASHSEED="$SEED" \
-#         SOTA_SEEDS="$SEED" \
-#         SOTA_PROMPT_METHOD="gt" \
-#         SOTA_PROMPT_TAG="manual_indomain" \
-#         SOTA_WEIGHT_PREFIX="dsr_sam2_manual_indomain_ablation_overwrite" \
-#         SOTA_WEIGHT_SUFFIX="_seed${SEED}" \
-#         SOTA_LOG_FILE="${OUT_DIR}/log_${ABL_TAG}_seed${SEED}.txt" \
-#         SOTA_RESULTS_FILE="${OUT_DIR}/results_${ABL_TAG}_seed${SEED}.json" \
-#         python3 -u -m DG.sota.run_sota --study dsr_sam2_ablation_indomain \
-#         < /dev/null > "${OUT_DIR}/log_${ABL_TAG}_seed${SEED}.txt" 2>&1 &
-# done
-#
-# # Each run is in its own session (setsid), so Ctrl-C here only stops the tail.
-# if [ "${TAIL_LOGS:-1}" = "1" ]; then
-#     echo "Tailing per-seed logs (Ctrl-C stops tailing, not the runs)"
-#     tail -f "${OUT_DIR}/log_${ABL_TAG}_seed42.txt" \
-#             "${OUT_DIR}/log_${ABL_TAG}_seed0.txt" \
-#             "${OUT_DIR}/log_${ABL_TAG}_seed100.txt"
-# else
-#     echo "Launched in background. Logs: ${OUT_DIR}/log_${ABL_TAG}_seed*.txt"
-# fi
 
 # ========== DG SAM-novel2 (SAM + LoRA r=8 + MBPFMoE + FA) ==========
-# Phase 1: hyperparameter grid (prefix hyper_).  All cases use MBPFMoE + FA,
-# lmd_imp=0.1, lmd_load=0.1.  Grid axes:
-#   filter_mode : neglect, select (default select)
-#   num_experts : 8, 12, 16
-#   filter_type : ideal, butterworth, gaussian (default gaussian)
-#   -> 2 x 3 x 3 = 18 cases per seed, both combos, all 3 sources.
+# Training: epochs=100, patience=20, AdamW.
+# Hyper grid: 1 baseline + 5 x 5 modules-on = 26 cases per seed.
+#   case 1      : hyper_sam_lora (SAM + LoRA baseline, no MBPFMoE/FA)
+#   num_experts : 8, 16, 24, 32, 40
+#   top_k       : 1, 2, 3, 4, 5
+#   fixed       : select, gaussian, lmd_imp=0.0, lmd_load=0.0
+# Combo order: breast first (BUS_UC/BUSBRA/BUSI_WHU), then ovarian.
+# Phase 2: best case by mean OOD test Dice across 3 seeds (baseline included).
+# 3 seeds (42, 0, 100): one log + one results file per seed,
+# and one weight file per seed (overwritten after every case/source).
 #
-# Phase 2: pick the best case by mean OOD test Dice across the 3 seeds.
-#
-# Phase 3: ablation (prefix ablation_), using the winning hyperparameters:
-#   ablation_sam_lora, ablation_moe_fa_limp_lload, ablation_moe_fa_limp_only,
-#   ablation_moe_fa_lload_only, ablation_moe_fa_no_aux.
-#
-# 3 seed processes per phase.  Each seed writes ONE log + ONE results file per
-# phase, and ONE weight file total (overwritten after every case/source):
-#   logs_results/log_sam_novel2_hyper_seed<seed>.txt
-#   logs_results/results_sam_novel2_hyper_seed<seed>.json
-#   logs_results/log_sam_novel2_ablation_seed<seed>.txt
-#   logs_results/results_sam_novel2_ablation_seed<seed>.json
-#   logs_results/sam_novel2_hyper_best.json
-#   weights/sam_novel2/sam_novel2_seed<seed>_s_<source>_t_all_<case>_best.pth
-#
+# utils/env.py treats CUDA_DEVICE as a PHYSICAL GPU id. If the shell masks
+# GPUs with CUDA_VISIBLE_DEVICES, unset it or .env's CUDA_DEVICE is unreachable.
+unset CUDA_VISIBLE_DEVICES
+# Default: all 3 seeds run in PARALLEL on .env's single CUDA_DEVICE, each
+# writing its own results/log/weight files. Set SAM_NOVEL2_PARALLEL=0 to run
+# them one at a time. Optional: one seed per GPU instead of sharing one:
+# export SAM_NOVEL2_DEVICES="cuda:3,cuda:2,cuda:1"
 OUT_DIR="logs_results"
 mkdir -p "$OUT_DIR"
 setsid nohup env \
     PYTHONHASHSEED=42 \
     PROMPT_METHOD="gt" \
+    SAM_NOVEL2_EPOCHS=100 \
+    SAM_NOVEL2_COMBOS="breast,ovarian" \
+    SAM_NOVEL2_PARALLEL=1 \
     python3 -u -m DG.sam_novel2.run_studies \
     < /dev/null > "${OUT_DIR}/log_sam_novel2_studies.txt" 2>&1 &
 
@@ -251,6 +181,6 @@ if [ "${TAIL_LOGS:-1}" = "1" ]; then
     echo "Tailing SAM-novel2 orchestration log (Ctrl-C stops tailing, not the runs)"
     tail -f "${OUT_DIR}/log_sam_novel2_studies.txt"
 else
-    echo "Launched SAM-novel2 hyperparameter + ablation studies."
+    echo "Launched SAM-novel2 hyperparameter study."
     echo "Orchestration log: ${OUT_DIR}/log_sam_novel2_studies.txt"
 fi

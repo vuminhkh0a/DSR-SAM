@@ -36,7 +36,8 @@ if os.environ.get('Y_DG_SUPPRESS_WARNINGS') == '1':
     warnings.filterwarnings('ignore', message='.*[Cc][Uu][Dd][Aa].*')
 
 # Turn silent, hard deaths (segfault / abort / bus error / illegal instruction)
-# into a visible Python traceback written to stderr (and therefore to log.txt).
+# into a visible Python traceback written to stderr (and therefore to
+# logs_results/log.txt).
 faulthandler.enable(all_threads=True)
 
 

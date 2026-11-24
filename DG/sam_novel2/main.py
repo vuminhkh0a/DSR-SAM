@@ -147,7 +147,7 @@ CONFIG = {
     'seed': ENV_SEED,
     'n_epochs': 100,
     'base_lr': 0.0005,
-    'patience': 5,
+    'patience': 20,
 
     'num_classes': 1,
     'rank': 8,

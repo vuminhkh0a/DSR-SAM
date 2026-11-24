@@ -3,10 +3,10 @@
 
 The study is the one run by ``DG/sota/run_sota.py``:
     source OTU -> OVATUS, USOVA; seeds 42, 0, 100; YOLOv8x box prompts.
-    results.json names:
+    logs_results/results.json names:
         vit_b_dsr_sam2_ab_<tag>_sam_s_OTU_t_<target>_best_yolov8x_seed<seed>
 
-Every row is looked up by its exact results.json name (no fuzzy matching);
+Every row is looked up by its exact logs_results/results.json name (no fuzzy matching);
 the script fails if a seed is missing or an unexpected seed exists.
 Values are mean +/- sample std (ddof=1); the best mean per metric per target
 panel is bold (HD95: lowest is best).
@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT))
 
 from tools.make_ablation_table import ABLATIONS, FLAGS, LABELS
 
-RESULTS_PATH = ROOT / 'results.json'
+RESULTS_PATH = ROOT / 'logs_results/results.json'
 TEX_DIR = ROOT / 'tex'
 TEX_PATH = TEX_DIR / 'result_yolo.tex'
 TEX_DIR.mkdir(parents=True, exist_ok=True)

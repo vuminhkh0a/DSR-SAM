@@ -1,12 +1,10 @@
-"""Shared runner for the SAM-novel2 hyperparameter and ablation studies.
+"""Shared runner for the SAM-novel2 hyperparameter study.
 
-Both studies use the same training/evaluation path:
+One source -> train on source train split -> validate on source val split
+-> test on the source test split first, then the two other domains.
 
-    one source -> train on source train split -> validate on source val split
-    -> test on the source test split first, then the two other domains.
-
-One log + one results JSON are written per seed per study.  One weight file
-per seed is kept and overwritten after every case/source.
+One log + one results JSON are written per seed.  One weight file per seed is
+kept and overwritten after every case/source.
 """
 import glob
 import os
@@ -36,14 +34,14 @@ def get_base_config(seed, weight_dir):
         'seed': seed,
         'n_epochs': 100,
         'base_lr': 0.0005,
-        'patience': 5,
+        'patience': 20,
 
         'num_classes': 1,
         'rank': 8,
         'out_hw': 256,
 
-        'lmd_load': 0.1,
-        'lmd_imp': 0.1,
+        'lmd_load': 0.0,
+        'lmd_imp': 0.0,
 
         'prompt_method': os.environ.get('PROMPT_METHOD', 'gt'),
         'prompt_yolo_size': os.environ.get('PROMPT_YOLO_SIZE', 'm'),
@@ -69,13 +67,24 @@ def get_base_config(seed, weight_dir):
     }
 
 
-def _remove_previous_weights(weight_dir, seed):
+def _remove_previous_weights(weight_dir, seed, keep=None):
+    """Delete a seed's checkpoints, optionally sparing one file."""
+    keep_abs = os.path.abspath(keep) if keep else None
     pattern = os.path.join(weight_dir, f'sam_novel2_seed{seed}_*.pth')
     for path in glob.glob(pattern):
+        if keep_abs is not None and os.path.abspath(path) == keep_abs:
+            continue
         try:
             os.remove(path)
         except OSError:
             pass
+
+
+def _remove_file(path):
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
 
 
 def _selected_combos():
@@ -134,7 +143,9 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
     print(f'{"=" * 70}')
     sys.stdout.flush()
 
-    _remove_previous_weights(cfg['model_dir'], seed)
+    # Remove only this run's stale checkpoint; keep the previous case's weight
+    # until this case has finished training and testing.
+    _remove_file(best_path)
 
     with runner.domain_context():
         device = cfg['device']
@@ -200,6 +211,9 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
                   f'Rec: {metrics[3]:.2f} | HD95: {metrics[4]:.2f}')
             sys.stdout.flush()
 
+        # This case is trained and tested; only now drop the older weight.
+        _remove_previous_weights(cfg['model_dir'], seed, keep=best_path)
+
 
 def run_study(study, cases, seed, results_file, weight_dir):
     cfg = get_base_config(seed, weight_dir)
@@ -208,6 +222,13 @@ def run_study(study, cases, seed, results_file, weight_dir):
 
     os.makedirs(weight_dir, exist_ok=True)
     os.makedirs(os.path.dirname(results_file) or '.', exist_ok=True)
+
+    # Fresh per-seed results unless resuming.  Without this, rows from an
+    # older grid or a crashed partial run stay in the JSON and can be picked
+    # by select_best.
+    resume = os.environ.get('SAM_NOVEL2_RESUME', '0') == '1'
+    if not resume:
+        _remove_file(results_file)
 
     cases = _selected_cases(cases)
     combos = _selected_combos()

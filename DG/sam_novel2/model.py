@@ -484,9 +484,12 @@ class MBPFMoE(nn.Module):
             load = torch.full((self.num_experts,), float(n_tokens),
                               device=logits.device, dtype=logits.dtype)
 
+        # Normalise by the expert count so L_load/L_imp are bounded in
+        # [0, 1] and a fixed lmd means the same strength for every N.
+        n = float(self.num_experts)
         return f_moe, {
-            'load_loss': _cv_squared(load, self.cv_eps),
-            'importance_loss': _cv_squared(importance, self.cv_eps),
+            'load_loss': _cv_squared(load, self.cv_eps) / n,
+            'importance_loss': _cv_squared(importance, self.cv_eps) / n,
             'load': load.detach(),
             'importance': importance.detach(),
         }
@@ -1085,6 +1088,36 @@ def _load_from(sam, state_dict, image_size, vit_patch_size):
     sam.load_state_dict(sam_dict)
 
 
+def _init_frequency_branch(sam):
+    """Warm-start the MBPFMoE branch from SAM's pretrained patch embedding.
+
+    Each expert's patch conv and positional embedding are copied from the
+    pretrained ViT stem, so the band-pass branch does not start from random
+    filters.  The copies remain regular trainable parameters (``LoRA_Sam``
+    unfreezes every ``mbpfmoe.*`` parameter).
+    """
+    encoder = getattr(sam, 'image_encoder', None)
+    branch = getattr(encoder, 'mbpfmoe', None)
+    if branch is None:
+        return
+
+    proj = encoder.patch_embed.proj
+    for conv in branch.patch_convs:
+        if conv.weight.shape != proj.weight.shape:
+            continue
+        with torch.no_grad():
+            conv.weight.copy_(proj.weight)
+            if conv.bias is not None and proj.bias is not None:
+                conv.bias.copy_(proj.bias)
+
+    if encoder.pos_embed is not None:
+        for pos in branch.pos_embeds:
+            if pos.shape != encoder.pos_embed.shape:
+                continue
+            with torch.no_grad():
+                pos.copy_(encoder.pos_embed)
+
+
 def _build_sam(image_size, num_classes, checkpoint=None,
                out_hw=256, use_fft_branch=False, use_fa=False,
                use_moe=False, fusion_mode='all', fa_rank=4,
@@ -1151,6 +1184,7 @@ def _build_sam(image_size, num_classes, checkpoint=None,
         with open(checkpoint, 'rb') as f:
             state_dict = torch.load(f, map_location='cpu', weights_only=True)
         _load_from(sam, state_dict, image_size, vit_patch_size)
+    _init_frequency_branch(sam)
     return sam, image_embedding_size
 
 

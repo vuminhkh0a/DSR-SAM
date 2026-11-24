@@ -19,12 +19,11 @@ FA:
 
 Loss:
     L_total = L_sup + lmd_load * L_load + lmd_imp * L_imp
-    with the Shazeer et al. (2017) CV^2 load/importance losses; defaults
-    ``lmd_load = lmd_imp = 0.1``.
+    with the Shazeer et al. (2017) CV^2 load/importance losses.  The losses
+    are implemented but disabled in the studies (``lmd_load = lmd_imp = 0``).
 
 Entry points:
     DG/sam_novel2/main.py        -> full ``fa_moe`` model
     DG/sam_novel2/main_h.py      -> hyperparameter grid (prefix ``hyper_``)
-    DG/sam_novel2/main_a.py      -> ablation study (prefix ``ablation_``)
-    DG/sam_novel2/run_studies.py -> hyper grid -> best selection -> ablation
+    DG/sam_novel2/run_studies.py -> hyper grid -> best selection
 """
