@@ -4,3 +4,11 @@
 #   seed 42 on CUDA_DEVICE from .env
 #   seed 0 on CUDA_DEVICE from .env
 #   seed 100 on CUDA_DEVICE from .env
+# Best hyperparameters: hyper_n24_k3
+# Mean OOD Dice: 89.8914 (36 OOD rows across 3 seeds)
+# Baseline (hyper_sam_lora): 89.3994 | delta +0.4919
+# Winner written to logs_results/sam_novel2_hyper_best.json
+# All SAM-novel2 studies complete.
+# Hyper logs   : logs_results/log_sam_novel2_hyper_seed<seed>.txt
+# Hyper results: logs_results/results_sam_novel2_hyper_seed<seed>.json
+# Best config  : logs_results/sam_novel2_hyper_best.json

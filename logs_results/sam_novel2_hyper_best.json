@@ -1,0 +1,50 @@
+{
+  "tag": "hyper_n24_k3",
+  "mean_ood_dice": 89.89138888888888,
+  "num_ood_rows": 36,
+  "expected_ood_rows": 36,
+  "baseline_tag": "hyper_sam_lora",
+  "baseline_mean_ood_dice": 89.39944444444444,
+  "best_modules_on": "hyper_n24_k3",
+  "best_modules_on_mean_ood_dice": 89.89138888888888,
+  "baseline_wins": false,
+  "delta_vs_baseline": 0.4919444444444423,
+  "per_seed": {
+    "values": {
+      "42": 89.76916666666666,
+      "0": 90.1725,
+      "100": 89.7325
+    },
+    "mean": 89.89138888888888,
+    "std": 0.19933841192588994,
+    "min": 89.7325,
+    "max": 90.1725,
+    "num_seeds": 3
+  },
+  "baseline_per_seed": {
+    "values": {
+      "42": 89.76083333333332,
+      "0": 89.67083333333333,
+      "100": 88.76666666666667
+    },
+    "mean": 89.39944444444444,
+    "std": 0.4489475002989654,
+    "min": 88.76666666666667,
+    "max": 89.76083333333332,
+    "num_seeds": 3
+  },
+  "incomplete_tags": {},
+  "config": {
+    "moe_filter_type": "gaussian",
+    "moe_filter_mode": "select",
+    "moe_num_experts": 24,
+    "moe_top_k": 3,
+    "lmd_imp": 0.0,
+    "lmd_load": 0.0,
+    "tag": "hyper_n24_k3",
+    "use_fft_branch": true,
+    "use_fa": true,
+    "use_moe": true,
+    "fusion_mode": "all"
+  }
+}
