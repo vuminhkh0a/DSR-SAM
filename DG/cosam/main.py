@@ -30,6 +30,12 @@ from DG.cosam.data import get_cosam_loaders
 from DG.cosam.model import build_cosam
 from DG.cosam.train import train_cosam
 from DG.cosam.test import test_cosam_on_target
+import utils.metrics as metrics_utils
+
+if os.environ.get('COSAM_RESULTS_FILE'):
+    metrics_utils.RESULT_FILE = os.environ['COSAM_RESULTS_FILE']
+if os.environ.get('COSAM_RESULT_SUFFIX'):
+    metrics_utils.RESULT_SUFFIX = os.environ['COSAM_RESULT_SUFFIX']
 
 set_seed()
 
@@ -41,7 +47,7 @@ def run_single_source(source, targets, cfg, runner):
     # Reseed per source so a case does not depend on RNG consumed by earlier
     # sources (same reproducibility policy as DSR-SAM).
     set_seed(cfg.get('seed', 42))
-    cfg['model_dir'] = 'weights/cosam/'
+    cfg['model_dir'] = os.environ.get('COSAM_WEIGHT_DIR', 'weights/cosam/')
     cfg['prefix'] = f'{cfg["model_type"]}_cosam_s_{source}'
     if os.environ.get('COSAM_SMOKE') == '1':
         cfg['prefix'] += '_smoke'

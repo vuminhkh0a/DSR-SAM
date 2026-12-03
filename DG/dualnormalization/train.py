@@ -2,6 +2,7 @@ import os
 import sys
 import time
 import torch
+import torch.nn.functional as F
 import numpy as np
 from utils.metrics import loss_ce, loss_dice, metric_dice_iou_prec_rec_hd95
 from utils.eval import evaluate
@@ -28,7 +29,7 @@ def train_dn_epoch(model, loaders, device, optimizer):
                 masks = masks.to(device, non_blocking=True)
                 domain_label = torch.full((images.shape[0],), domain_id, dtype=torch.long, device=device)
                 preds = model(images, domain_label=domain_label)
-                loss = 0.5 * loss_ce(preds, masks) + 0.5 * loss_dice(preds, masks)
+                loss = 0.5 * F.binary_cross_entropy(preds, masks) + 0.5 * loss_dice(preds, masks)
                 optimizer.zero_grad(set_to_none=True)
                 loss.backward()
                 optimizer.step()
@@ -45,7 +46,7 @@ def train_dn_epoch(model, loaders, device, optimizer):
                 masks = masks.to(device, non_blocking=True)
                 domain_label = torch.full((images.shape[0],), domain_id, dtype=torch.long, device=device)
                 preds = model(images, domain_label=domain_label)
-                loss = 0.5 * loss_ce(preds, masks) + 0.5 * loss_dice(preds, masks)
+                loss = 0.5 * F.binary_cross_entropy(preds, masks) + 0.5 * loss_dice(preds, masks)
                 optimizer.zero_grad(set_to_none=True)
                 loss.backward()
                 optimizer.step()

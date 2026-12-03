@@ -1,8 +1,7 @@
 """
 UNet training (repo milesial/pytorch-unet train.py).
 
-  * Loss: BCEWithLogitsLoss for the single-class output (repo criterion
-    with n_classes == 1).
+  * Loss: (BCEWithLogits + Dice) / 2 for the single-class output.
   * Optimizer: RMSprop, lr = 1e-5, momentum 0.999 (repo defaults).
   * Scheduler: ReduceLROnPlateau on the validation Dice (mode max,
     patience 5, repo default), stepped per epoch.
@@ -13,9 +12,19 @@ import time
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from torch import optim
 
 from utils.metrics import loss_ce, loss_dice, metric_dice_iou_prec_rec_hd95
+
+
+class BCEDiceLoss(nn.Module):
+    """(BCEWithLogits + soft Dice) / 2."""
+
+    def forward(self, logits, targets):
+        bce = F.binary_cross_entropy_with_logits(logits, targets.float())
+        dice = loss_dice(torch.sigmoid(logits), targets.float())
+        return 0.5 * bce + 0.5 * dice
 
 
 def format_duration(seconds):
@@ -61,7 +70,7 @@ def validate_epoch(model, loader, device, criterion):
         logits = model(images)
         probs = torch.sigmoid(logits.float())
 
-        running_loss += (0.5 * loss_ce(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
+        running_loss += (0.5 * F.binary_cross_entropy(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
         results = metric_dice_iou_prec_rec_hd95(y_pred=probs, y_true=masks,
                                                 with_hd95=True, threshold=0.5)
         running_dice += results['dice']
@@ -86,7 +95,7 @@ def train_unet(model, train_loader, val_loader, device, cfg):
     best_path = os.path.join(model_dir, f'{prefix}_best.pth')
     last_path = os.path.join(model_dir, f'{prefix}_last.pth')
 
-    criterion = nn.BCEWithLogitsLoss()
+    criterion = BCEDiceLoss()
 
     optimizer = optim.RMSprop(model.parameters(), lr=cfg['base_lr'],
                               weight_decay=cfg['weight_decay'],

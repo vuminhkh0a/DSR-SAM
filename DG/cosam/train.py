@@ -19,6 +19,7 @@ import sys
 import time
 
 import torch
+import torch.nn.functional as F
 import torch.optim as optim
 
 from utils.metrics import loss_ce, loss_dice, metric_dice_iou_prec_rec_hd95
@@ -29,7 +30,7 @@ from DG.cosam.prompts import (binarize, perturb_mask, error_label,
 
 
 def seg_loss(probs, masks):
-    return loss_dice(probs, masks) + loss_ce(probs, masks)
+    return loss_dice(probs, masks) + F.binary_cross_entropy(probs, masks)
 
 
 def error_map_loss(err_probs, err, weight):
@@ -156,7 +157,7 @@ def validate_epoch(model, loader, device, cfg):
 
         lc, le, lr_, lg, probs_ref = forward_passes(
             model, images, masks, cfg, train=False)
-        running_loss += (0.5 * loss_ce(probs_ref, masks) + 0.5 * loss_dice(probs_ref, masks)).item()
+        running_loss += (0.5 * F.binary_cross_entropy(probs_ref, masks) + 0.5 * loss_dice(probs_ref, masks)).item()
 
         results = metric_dice_iou_prec_rec_hd95(y_pred=probs_ref, y_true=masks,
                                                 with_hd95=True, threshold=0.5)

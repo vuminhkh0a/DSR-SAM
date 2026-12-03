@@ -1,0 +1,125 @@
+=== NEW RUN: sota | started 2026-12-03 02:31:42 ===
+
+######################################################################
+# SOTA run: 20 method(s) consecutively
+# groups  : zero_shot (3) > unet_based (4) > sam_lora (1) > prompt_free_sam (6) > other (5) > sam_novel2 (1)
+# methods : ['medsam', 'sammed2d', 'ultrasam', 'unet', 'dualnormalization', 'mi_segnet', 'maxstyle', 'sam', 'transsam', 'cosam', 'nora', 'dapsam', 'sammed', 'desam', 'masam', 'samus', 'sr_sam', 'bussam', 'medsa', 'sam_novel2']
+# combos  : ['ovarian', 'breast']
+# sources : ['OTU', 'OVATUS', 'USOVA', 'BUS_UC', 'BUSBRA', 'BUSI_WHU'] (train each source, test the held-out targets)
+# seeds   : [100]
+# epochs  : 100 | patience: 20
+# prompt  : manual (gt, file box_coords/box_coords.json)
+# prompt file: box_coords/box_coords.json
+# no GT prompt injected for: ['cosam', 'dapsam', 'desam', 'dualnormalization', 'maxstyle', 'mi_segnet', 'nora', 'sammed', 'transsam', 'unet']
+# results : /mnt/nvme0/home/utbt/KhoaVM/y_DG/logs_results/results_seed100.json with suffix _manual_seed<seed>
+# weights : one <prefix>_best.pth per source; seeds 42->0->100 overwrite
+#           final weight files are seed 100; zero-shot: none
+# log     : /mnt/nvme0/home/utbt/KhoaVM/y_DG/logs_results/log_seed100.txt
+# ####################################################################
+
+######################################################################
+# COMBO ovarian: sources=['OTU', 'OVATUS', 'USOVA'] targets=leave-one-out over ['OTU', 'OVATUS', 'USOVA']
+######################################################################
+
+######################################################################
+# [ovarian] METHOD 1/20: medsam [DG.medsam.main]
+######################################################################
+# medsam: seed=100 test-only -> OTU, OVATUS, USOVA (prompt=manual)
+
+======================================================================
+TEST-ONLY (official MedSAM, no training)
+Backbone: vit_b
+Checkpoint: weights/sam/medsam_vit_b.pth
+Targets: OTU, OVATUS, USOVA
+======================================================================
+MedSAM: loaded official checkpoint from weights/sam/medsam_vit_b.pth
+
+Model params: 93.735M (frozen, test-only)
+
+======================================================================
+TESTING
+Target: OTU
+Weight: testonly (weights/sam/medsam_vit_b.pth)
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: testonly] Target OTU | Dice: 91.31 | IoU: 84.63 | Prec: 93.70 | Rec: 89.81 | HD95: 9.80
+
+======================================================================
+TESTING
+Target: OVATUS
+Weight: testonly (weights/sam/medsam_vit_b.pth)
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: testonly] Target OVATUS | Dice: 95.13 | IoU: 90.80 | Prec: 96.40 | Rec: 94.07 | HD95: 8.25
+
+======================================================================
+TESTING
+Target: USOVA
+Weight: testonly (weights/sam/medsam_vit_b.pth)
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: testonly] Target USOVA | Dice: 85.70 | IoU: 75.97 | Prec: 83.30 | Rec: 90.04 | HD95: 28.28
+======================================================================
+# medsam: zero-shot; no weight files written.
+
+# METHOD medsam DONE
+
+######################################################################
+# [ovarian] METHOD 2/20: sammed2d [DG.sammed2d.main]
+######################################################################
+# sammed2d: seed=100 test-only -> OTU, OVATUS, USOVA (prompt=manual)
+
+======================================================================
+TEST-ONLY (official SAM-Med2D, no training)
+Backbone: vit_b + adapter
+Checkpoint: weights/sam_med2d/sam-med2d_b.pth
+Targets: OTU, OVATUS, USOVA
+======================================================================
+SAM-Med2D: loaded weights/sam_med2d/sam-med2d_b.pth; missing=0 unexpected=0
+
+Model params: 271.242M (frozen, test-only)
+
+======================================================================
+TESTING
+Target: OTU
+Weight: testonly (weights/sam_med2d/sam-med2d_b.pth)
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: testonly] Target OTU | Dice: 75.42 | IoU: 63.78 | Prec: 90.86 | Rec: 67.84 | HD95: 24.49
+
+======================================================================
+TESTING
+Target: OVATUS
+Weight: testonly (weights/sam_med2d/sam-med2d_b.pth)
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: testonly] Target OVATUS | Dice: 66.89 | IoU: 53.45 | Prec: 92.62 | Rec: 55.54 | HD95: 38.27
+
+======================================================================
+TESTING
+Target: USOVA
+Weight: testonly (weights/sam_med2d/sam-med2d_b.pth)
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: testonly] Target USOVA | Dice: 79.56 | IoU: 67.04 | Prec: 86.03 | Rec: 75.34 | HD95: 46.02
+======================================================================
+# sammed2d: zero-shot; no weight files written.
+
+# METHOD sammed2d DONE
+
+######################################################################
+# [ovarian] METHOD 3/20: ultrasam [DG.ultrasam.main]
+######################################################################
+# ultrasam: seed=100 test-only -> OTU, OVATUS, USOVA (prompt=manual)
+
+======================================================================
+TEST-ONLY (official UltraSAM, no training)
+Backbone: vit_b
+Checkpoint: weights/ultrasam/ultrasam_vit_b.pth
+Targets: OTU, OVATUS, USOVA
+======================================================================
+UltraSAM: loaded native checkpoint from weights/ultrasam/ultrasam_vit_b.pth
+
+Model params: 93.731M (frozen, test-only)
+
+======================================================================
+TESTING
+Target: OTU
+Weight: testonly (weights/ultrasam/ultrasam_vit_b.pth)
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469

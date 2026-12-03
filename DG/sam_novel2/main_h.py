@@ -6,8 +6,8 @@ Grid (26 cases):
     top_k          : 1, 2, 3, 4, 5
     filter_mode    : select (fixed)
     filter_type    : gaussian (fixed)
-    lmd_imp        : 0.1 (fixed)
-    lmd_load       : 0.1 (fixed)
+    lmd_imp        : 0.0 (fixed, MoE aux loss off)
+    lmd_load       : 0.0 (fixed, MoE aux loss off)
 
 Every case uses MBPFMoE + FA.  The grid is run on both
 dataset combos and all three sources of each combo.  One log/results file is

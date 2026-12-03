@@ -1,0 +1,6 @@
+[
+  {"name": "gpu3_vit_b_medsam_t_OTU_testonly_manual_seed42",
+   "results": {"dice": 91.29, "iou": 84.59, "precision": 93.68, "recall": 89.79, "hd95": 9.8}},
+  {"name": "gpu3_vit_b_medsam_t_OVATUS_testonly_manual_seed42",
+   "results": {"dice": 95.13, "iou": 90.8, "precision": 96.4, "recall": 94.07, "hd95": 8.25}}
+]

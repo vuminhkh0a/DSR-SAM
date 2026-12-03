@@ -23,6 +23,12 @@ from DG.masam.data import get_masam_loaders
 from DG.masam.model import build_masam
 from DG.masam.train import train_masam
 from DG.masam.test import test_masam_on_target
+import utils.metrics as metrics_utils
+
+if os.environ.get('MASAM_RESULTS_FILE'):
+    metrics_utils.RESULT_FILE = os.environ['MASAM_RESULTS_FILE']
+if os.environ.get('MASAM_RESULT_SUFFIX'):
+    metrics_utils.RESULT_SUFFIX = os.environ['MASAM_RESULT_SUFFIX']
 
 set_seed()
 
@@ -35,7 +41,7 @@ def run_single_source(source, targets, cfg, runner):
     # Reseed per source so a case does not depend on RNG consumed by earlier
     # sources (same reproducibility policy as DSR-SAM).
     set_seed(cfg.get('seed', 42))
-    cfg['model_dir'] = 'weights/masam/'
+    cfg['model_dir'] = os.environ.get('MASAM_WEIGHT_DIR', 'weights/masam/')
     cfg['prefix'] = f'{cfg["model_type"]}_masam_s_{source}'
     if os.environ.get('MASAM_SMOKE') == '1':
         cfg['prefix'] += '_smoke'

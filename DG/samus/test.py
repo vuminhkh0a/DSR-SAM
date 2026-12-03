@@ -12,10 +12,14 @@ from utils.metrics import metric_dice_iou_prec_rec_hd95, save_results
 @torch.no_grad()
 def test_samus_on_target(model, target_name, device, image_size, batch_size,
                          num_workers, pin_memory, source_name, model_type='vit_b',
-                         write_results=True, weight_tag='best'):
+                         write_results=True, weight_tag='best',
+                         prompt_method='gt', yolo_size='m'):
     model.eval()
     loader = get_samus_target_loader(target_name, image_size, batch_size,
-                                     num_workers, pin_memory, split='test')
+                                     num_workers, pin_memory, split='test',
+                                     source_name=source_name,
+                                     prompt_method=prompt_method,
+                                     yolo_size=yolo_size)
 
     running_dice = 0.0
     running_iou = 0.0
@@ -23,13 +27,11 @@ def test_samus_on_target(model, target_name, device, image_size, batch_size,
     running_recall = 0.0
     running_hd95 = 0.0
 
-    for images, masks, pt, plabel in loader:
+    for images, masks, bbox in loader:
         images = images.to(device, non_blocking=True)
         masks = masks.to(device, non_blocking=True)
-        coords = pt.to(device, non_blocking=True)
-        labels = plabel.to(device, non_blocking=True)
 
-        outputs = model(images, (coords, labels))
+        outputs = model(images, bbox.to(device, non_blocking=True))
         probs = torch.sigmoid(outputs['masks'].float())
 
         results = metric_dice_iou_prec_rec_hd95(y_pred=probs, y_true=masks,

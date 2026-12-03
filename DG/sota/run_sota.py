@@ -15,7 +15,7 @@ DSR-SAM2 ablation:
     ``weights/dsr_sam2/vit_b_dsr_sam2_ablation_overwrite_best.pth``.
   * box prompts are selected by ``SOTA_PROMPT_METHOD`` / ``SOTA_PROMPT_TAG``:
     ``gt`` -> manual boxes from ``box_coords/box_coords.json`` (tag
-    ``manual``), ``yolov8`` -> ``box_coords/box_coords_yolov8_<size>.json``
+    ``manual``, default), ``yolov8`` -> ``box_coords/box_coords_yolov8_<size>.json``
     (tag ``yolov8x``).
   * results appended to ``logs_results/results.json`` as
     ``vit_b_dsr_sam2_ab2_<tag>_sam_s_<source>_t_<target>_best_<prompt>_seed<seed>``.
@@ -64,9 +64,9 @@ import utils.metrics as metrics_utils
 #   SOTA_SEEDS          e.g. "42" or "42,0,100"  (default 42,0,100)
 #   SOTA_LOG_FILE       log path                (default <root>/logs_results/log.txt)
 #   SOTA_RESULTS_FILE   results path            (default logs_results/results.json)
-#   SOTA_PROMPT_METHOD  'gt' (manual boxes) or 'yolov8' (default 'yolov8')
-#   SOTA_PROMPT_YOLO_SIZE  YOLOv8 size for 'yolov8' prompts (default 'x')
-#   SOTA_PROMPT_TAG     suffix tag in result names (default 'yolov8x')
+#   SOTA_PROMPT_METHOD  'gt' (manual boxes, default) or 'yolov8'
+#   SOTA_PROMPT_YOLO_SIZE  YOLOv8 size if 'yolov8' is selected (default 'x')
+#   SOTA_PROMPT_TAG     suffix tag in result names (default 'manual')
 #   SOTA_WEIGHT_PREFIX  checkpoint name prefix  (default dsr_sam2_ablation_overwrite)
 #   SOTA_WEIGHT_SUFFIX  checkpoint tag suffix   (default none)
 #   SOTA_WEIGHT_DIR     checkpoint directory    (default weights/dsr_sam2)
@@ -83,9 +83,9 @@ LOG_FILE = _project_path(os.environ.get('SOTA_LOG_FILE', '').strip()
                          or 'logs_results/log.txt')
 
 # Per-process results file (keeps parallel seed runs from racing on one JSON).
-if os.environ.get('SOTA_RESULTS_FILE', '').strip():
-    metrics_utils.RESULT_FILE = _project_path(
-        os.environ['SOTA_RESULTS_FILE'].strip())
+metrics_utils.RESULT_FILE = _project_path(
+    os.environ.get('SOTA_RESULTS_FILE', '').strip()
+    or 'logs_results/results.json')
 
 
 def _parse_seeds(raw):
@@ -98,12 +98,12 @@ def _parse_seeds(raw):
 # (box_coords/box_coords.json) or YOLOv8-predicted boxes without code changes.
 SEEDS = _parse_seeds(os.environ['SOTA_SEEDS']) if os.environ.get('SOTA_SEEDS') \
     else (42, 0, 100)
-PROMPT_METHOD = (os.environ.get('SOTA_PROMPT_METHOD', 'yolov8').strip()
-                 or 'yolov8')
+PROMPT_METHOD = (os.environ.get('SOTA_PROMPT_METHOD', 'gt').strip()
+                 or 'gt')
 PROMPT_YOLO_SIZE = (os.environ.get('SOTA_PROMPT_YOLO_SIZE', 'x').strip()
                     or 'x')
-PROMPT_TAG = (os.environ.get('SOTA_PROMPT_TAG', 'yolov8x').strip()
-              or 'yolov8x')
+PROMPT_TAG = (os.environ.get('SOTA_PROMPT_TAG', 'manual').strip()
+              or 'manual')
 PROMPT_FILE = ('box_coords/box_coords.json'
                if PROMPT_METHOD.lower() in ('gt', 'manual')
                else f'box_coords/box_coords_yolov8_{PROMPT_YOLO_SIZE}.json')
@@ -149,40 +149,56 @@ def reset_log(tag='sota'):
 
 
 # ---------------------------------------------------------------------------
-# Method registry. Every benchmark method except DSR-SAM and DSR-SAM2.
-# Trainable methods expose CONFIG + run_single_source(); inference-only
-# methods expose CONFIG + run_testonly().
+# Method registry, grouped by how the method is prompted / what it is.
+# Groups run in this order: zero-shot -> U-Net baselines -> prompt-free SAM
+# -> other SAM methods -> sam_novel2. Trainable methods expose CONFIG +
+# run_single_source(); inference-only methods expose CONFIG + run_testonly().
+# Use ``--study none`` to run this registry.
 # ---------------------------------------------------------------------------
-# The benchmark methods are commented out while the DSR-SAM2 ablation study
-# is the active configuration. Uncomment the entries and run with
-# ``--study none`` to use them again.
+METHOD_GROUPS = {
+    'zero_shot': ['medsam', 'sammed2d', 'ultrasam'],
+    'unet_based': ['unet', 'dualnormalization', 'mi_segnet', 'maxstyle'],
+    'sam_lora': ['sam'],
+    # Methods that do NOT require a GT box: prompt-free or automatic prompts.
+    'prompt_free_sam': ['transsam', 'cosam', 'nora', 'dapsam', 'sammed', 'desam'],
+    # Methods that require the GT box prompt.
+    'other': ['masam', 'samus', 'sr_sam', 'bussam', 'medsa'],
+    'sam_novel2': ['sam_novel2'],
+}
+
+# Inference-only (zero-shot) methods: batch 1 to bound GPU memory.
+METHOD_OVERRIDES = {
+    'medsam': {'batch_size': 1},
+    'sammed2d': {'batch_size': 1},
+    'ultrasam': {'batch_size': 1},
+}
+
 METHOD_SPECS = [
-    # ('desam', 'DG.desam.main', {}),
-    # ('masam', 'DG.masam.main', {}),
-    # ('sammed', 'DG.sammed.main', {}),
-    # ('samus', 'DG.samus.main', {}),
-    # ('cosam', 'DG.cosam.main', {}),
-    # ('medsa', 'DG.medsa.main', {}),
-    # ('bussam', 'DG.bussam.main', {}),
-    # ('transsam', 'DG.transsam.main', {}),
-    # ('sr_sam', 'DG.sr_sam.main', {}),
-    # Inference-only official checkpoints.
-    # ('medsam', 'DG.medsam.main', {}),
-    # ('sammed2d', 'DG.sammed2d.main', {}),
-    # ('ultrasam', 'DG.ultrasam.main', {}),
-    # Removed methods (code kept in DG/): unet, dualnormalization,
-    # mi_segnet, maxstyle, dapsam, nora.
+    (name, f'DG.{name}.main', METHOD_OVERRIDES.get(name, {}))
+    for group in METHOD_GROUPS.values()
+    for name in group
 ]
 
 LOOKUP = {name: (module, overrides)
           for name, module, overrides in METHOD_SPECS}
 ALL_METHODS = [name for name, _, _ in METHOD_SPECS]
 
-ALL_DATASETS = [
-    'OTU',
-    'OVATUS',
-    'USOVA',
-]
+SAM_NOVEL2 = 'sam_novel2'
+
+# Methods whose prompt is automatic / internal: run_sota does not inject a GT
+# box prompt into these (DeSAM grid points, prompt-free SAM, learned prompt
+# generators, SAMMed auto boxes, and the prompt-less CNN baselines).
+AUTO_PROMPT_METHODS = {
+    'desam', 'transsam', 'cosam', 'nora', 'dapsam', 'sammed',
+    'unet', 'dualnormalization', 'mi_segnet', 'maxstyle',
+}
+
+# Each combo is an independent leave-one-out benchmark.
+DATASET_COMBOS = {
+    'ovarian': ('OTU', 'OVATUS', 'USOVA'),
+    'breast': ('BUS_UC', 'BUSBRA', 'BUSI_WHU'),
+}
+ALL_DATASETS = [d for domains in DATASET_COMBOS.values() for d in domains]
 
 # Optional external restriction on source domains. The CLI --datasets /
 # SOTA_DATASETS path below is the normal way to select sources.
@@ -233,6 +249,7 @@ DSR_SAM2_ABLATIONS = (
 # dual-normalization baseline uses weights/dn.
 WEIGHT_DIR_OVERRIDES = {
     'dualnormalization': 'weights/dn',
+    'sam': 'weights/sam_lora',
 }
 
 
@@ -363,29 +380,100 @@ def parse_datasets_argv(argv=None):
     return list(dict.fromkeys(selected))
 
 
-def _runs_for(module, datasets):
-    """Return [(source, [targets...])] for a method module.
+def parse_combos_argv(argv=None):
+    """Resolve the combo list: CLI --combos > SOTA_COMBOS env > all."""
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument('--combos', default=None)
+    args, _ = parser.parse_known_args(argv)
+    if args.combos:
+        selected = _csv_list(args.combos)
+    elif os.environ.get('SOTA_COMBOS'):
+        selected = _csv_list(os.environ['SOTA_COMBOS'])
+    else:
+        selected = list(DATASET_COMBOS)
+    unknown = [c for c in selected if c not in DATASET_COMBOS]
+    if unknown:
+        raise SystemExit(f'Unknown combo(s): {unknown}. '
+                         f'Choose from: {list(DATASET_COMBOS)}')
+    if not selected:
+        raise SystemExit('Empty combo list: nothing to run.')
+    return list(dict.fromkeys(selected))
 
-    Methods declare their runs as ``SINGLE_SOURCE_RUNS`` (preferred); modules
-    that only define ``DATASETS`` fall back to a full leave-one-out split.
-    ``datasets`` selects which SOURCE domains to train. Each selected source
-    keeps the full target list declared in ``SINGLE_SOURCE_RUNS``.
+
+def _runs_for(module, combo_domains, sources):
+    """Return leave-one-out [(source, [targets...])] for one combo.
+
+    ``combo_domains`` is the full combo (all its domains); ``sources`` selects
+    which of them to train. Targets are the other domains of the same combo,
+    so a method is never trained/tested across combos.
     """
-    runs = getattr(module, 'SINGLE_SOURCE_RUNS', None)
-    if runs is None:
-        domains = getattr(module, 'DATASETS', None) or ALL_DATASETS
-        runs = [(src, [t for t in domains if t != src]) for src in domains]
-    runs = [(src, list(dict.fromkeys(targets))) for src, targets in runs]
-    sources = set(datasets)
+    selected = set(sources)
     if SOURCE_DATASETS is not None:
-        sources &= set(SOURCE_DATASETS)
-    return [(src, targets) for src, targets in runs
-            if src in sources and targets]
+        selected &= set(SOURCE_DATASETS)
+    return [(src, [t for t in combo_domains if t != src])
+            for src in combo_domains if src in selected]
 
 
-def run_method(name, datasets):
+def _run_sam_novel2(module, datasets):
+    """Run the proposed SAM-novel2 model (combo-aware signature)."""
+    from DG.sam_novel2.data import DATASET_COMBOS, combo_runs
+
+    base_cfg = dict(module.CONFIG)
+    # SOTA default for the proposed model (mirrors DG/sam_novel2/main.py).
+    base_cfg['moe_num_experts'] = 24
+    base_cfg['moe_top_k'] = 3
+    # Only the supervised loss is used: MoE auxiliary losses are always off.
+    base_cfg['lmd_load'] = 0.0
+    base_cfg['lmd_imp'] = 0.0
+    base_cfg['prompt_method'] = PROMPT_METHOD
+    base_cfg['prompt_yolo_size'] = PROMPT_YOLO_SIZE
+    base_cfg['n_epochs'] = int(os.environ.get('SOTA_EPOCHS', 100))
+    base_cfg['patience'] = int(os.environ.get('SOTA_PATIENCE', 20))
+    base_cfg['save_last_epoch'] = False
+    device = torch.device(base_cfg.get('device') or 'cpu')
+    # sam_novel2 writes through its own RESULTS_FILE global.
+    module.RESULTS_FILE = metrics_utils.RESULT_FILE
+
+    runs = []
+    for combo, domains in DATASET_COMBOS.items():
+        if not any(d in datasets for d in domains):
+            continue
+        runs += [(combo, source, targets) for source, targets in combo_runs(combo)
+                 if source in datasets]
+    if not runs:
+        print(f'# {SAM_NOVEL2}: no (combo, source) runs for datasets={datasets}; skipping.')
+        return
+
+    try:
+        for seed in SEEDS:
+            set_seed(seed)
+            cfg = dict(base_cfg)
+            cfg['seed'] = seed
+            metrics_utils.RESULT_SUFFIX = f'_{PROMPT_TAG}_seed{seed}'
+            runner = SequentialDomainRunner(
+                device=device,
+                generator=get_generator(seed),
+                worker_init_fn=worker_init_fn,
+            )
+            print(f'# {SAM_NOVEL2}: seed={seed} ' +
+                  ', '.join(f'{combo}:{src}->{"+".join(t)}'
+                            for combo, src, t in runs) +
+                  f' (prompt={PROMPT_TAG})')
+            sys.stdout.flush()
+            for combo, source, targets in runs:
+                cleanup_resources(device)
+                module.run_single_source(combo, source, targets, cfg, runner)
+    finally:
+        metrics_utils.RESULT_SUFFIX = ''
+
+
+def run_method(name, sources, combo_domains):
     module_name, overrides = LOOKUP[name]
     module = importlib.import_module(module_name)
+
+    if name == SAM_NOVEL2:
+        _run_sam_novel2(module, sources)
+        return
 
     is_trainable = hasattr(module, 'run_single_source')
     is_testonly = hasattr(module, 'run_testonly')
@@ -396,17 +484,20 @@ def run_method(name, datasets):
 
     base_cfg = dict(module.CONFIG)
     base_cfg.update(overrides)
-    # Fixed protocol for this runner: YOLOv8x prompt boxes.
-    base_cfg['prompt_method'] = PROMPT_METHOD
-    base_cfg['prompt_yolo_size'] = PROMPT_YOLO_SIZE
+    # Fixed benchmark schedule for every trainable method.
+    base_cfg['n_epochs'] = int(os.environ.get('SOTA_EPOCHS', 100))
+    base_cfg['patience'] = int(os.environ.get('SOTA_PATIENCE', 20))
+    # Fixed protocol: manual GT prompt boxes for box-consuming methods.
+    if name not in AUTO_PROMPT_METHODS:
+        base_cfg['prompt_method'] = PROMPT_METHOD
+        base_cfg['prompt_yolo_size'] = PROMPT_YOLO_SIZE
     # One best checkpoint per source; no _last / experiment checkpoints.
     base_cfg['save_last_epoch'] = False
     base_cfg['experiment_process_save_epochs'] = False
     device = torch.device(base_cfg.get('device') or 'cpu')
 
     if not is_trainable:
-        targets = [d for d in datasets
-                   if d in getattr(module, 'DATASETS', ALL_DATASETS)]
+        targets = [d for d in combo_domains if d in sources]
         if SOURCE_DATASETS is not None:
             targets = [d for d in targets if d in SOURCE_DATASETS]
         if not targets:
@@ -414,7 +505,7 @@ def run_method(name, datasets):
             sys.stdout.flush()
             return
     else:
-        runs = _runs_for(module, datasets)
+        runs = _runs_for(module, combo_domains, sources)
         if not runs:
             print(f'# {name}: no (source, targets) runs for datasets={datasets}; skipping.')
             sys.stdout.flush()
@@ -641,16 +732,23 @@ def main(argv=None):
 
     methods = parse_methods_argv(argv)
     datasets = parse_datasets_argv(argv)
+    combos = parse_combos_argv(argv)
     metrics_utils.RESULT_SUFFIX = ''
     reset_log('sota')
     print(f'\n{"#" * 70}')
     print(f'# SOTA run: {len(methods)} method(s) consecutively')
+    print(f'# groups  : ' + ' > '.join(
+        f'{group} ({len(names)})' for group, names in METHOD_GROUPS.items()))
     print(f'# methods : {methods}')
+    print(f'# combos  : {combos}')
     print(f'# sources : {datasets} (train each source, test the held-out targets)')
     print(f'# seeds   : {list(SEEDS)}')
+    print(f'# epochs  : {os.environ.get("SOTA_EPOCHS", 100)} | '
+          f'patience: {os.environ.get("SOTA_PATIENCE", 20)}')
     print(f'# prompt  : {PROMPT_TAG} ({PROMPT_METHOD}, file {PROMPT_FILE})')
     print(f'# prompt file: {PROMPT_FILE}')
-    print(f'# results : logs_results/results.json with suffix _{PROMPT_TAG}_seed<seed>')
+    print(f'# no GT prompt injected for: {sorted(AUTO_PROMPT_METHODS)}')
+    print(f'# results : {metrics_utils.RESULT_FILE} with suffix _{PROMPT_TAG}_seed<seed>')
     print(f'# weights : one <prefix>_best.pth per source; seeds 42->0->100 overwrite')
     print(f'#           final weight files are seed {SEEDS[-1]}; zero-shot: none')
     print(f'# log     : {LOG_FILE}')
@@ -658,29 +756,40 @@ def main(argv=None):
     sys.stdout.flush()
 
     failed = []
-    for i, name in enumerate(methods, 1):
+    for combo in combos:
+        combo_domains = list(DATASET_COMBOS[combo])
+        sources = [d for d in combo_domains if d in datasets]
+        if not sources:
+            print(f'\n# COMBO {combo}: no selected sources in {combo_domains}; skipping.')
+            continue
         print(f'\n{"#" * 70}')
-        print(f'# METHOD {i}/{len(methods)}: {name} [{LOOKUP[name][0]}]')
+        print(f'# COMBO {combo}: sources={sources} '
+              f'targets=leave-one-out over {combo_domains}')
         print(f'{"#" * 70}')
         sys.stdout.flush()
-        try:
-            run_method(name, datasets)
-        except KeyboardInterrupt:
-            raise
-        except Exception as exc:
-            failed.append((name, f'{type(exc).__name__}: {exc}'))
-            print(f'\n# METHOD {name} FAILED: {type(exc).__name__}: {exc}')
-            traceback.print_exc()
-            print(f'# Skipping {name}; continuing with the next method.')
+        for i, name in enumerate(methods, 1):
+            print(f'\n{"#" * 70}')
+            print(f'# [{combo}] METHOD {i}/{len(methods)}: {name} [{LOOKUP[name][0]}]')
+            print(f'{"#" * 70}')
             sys.stdout.flush()
             try:
-                cleanup_resources(
-                    torch.device('cuda') if torch.cuda.is_available() else None)
-            except Exception:
-                pass
-            continue
-        print(f'\n# METHOD {name} DONE')
-        sys.stdout.flush()
+                run_method(name, sources, combo_domains)
+            except KeyboardInterrupt:
+                raise
+            except Exception as exc:
+                failed.append((f'{combo}:{name}', f'{type(exc).__name__}: {exc}'))
+                print(f'\n# METHOD {name} FAILED: {type(exc).__name__}: {exc}')
+                traceback.print_exc()
+                print(f'# Skipping {name}; continuing with the next method.')
+                sys.stdout.flush()
+                try:
+                    cleanup_resources(
+                        torch.device('cuda') if torch.cuda.is_available() else None)
+                except Exception:
+                    pass
+                continue
+            print(f'\n# METHOD {name} DONE')
+            sys.stdout.flush()
 
     print(f'\n{"#" * 70}')
     if failed:

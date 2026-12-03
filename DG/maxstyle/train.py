@@ -14,6 +14,7 @@ import sys
 import time
 
 import torch
+import torch.nn.functional as F
 import torch.nn as nn
 import torch.optim as optim
 
@@ -106,7 +107,7 @@ def validate_epoch(model, loader, device):
         logits = model(images)
         probs = torch.sigmoid(logits.float())
 
-        running_loss += (0.5 * loss_ce(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
+        running_loss += (0.5 * F.binary_cross_entropy(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
         results = metric_dice_iou_prec_rec_hd95(y_pred=probs, y_true=masks,
                                                 with_hd95=True, threshold=0.5)
         running_dice += results['dice']

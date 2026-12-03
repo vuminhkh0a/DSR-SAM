@@ -823,43 +823,19 @@ class Samus(nn.Module):
     def device(self) -> Any:
         return self.pixel_mean.device
 
-    def forward(self, imgs: torch.Tensor,
-                pt: Tuple[torch.Tensor, torch.Tensor],
-                bbox: Optional[torch.Tensor] = None):
-        """Point-prompt forward (repo: bbox arg accepted but unused)."""
+    def forward(self, imgs: torch.Tensor, bbox: torch.Tensor):
+        """GT box-prompt forward (standard SAM box embedding)."""
         imge = self.image_encoder(imgs)
-        if len(pt[0].shape) == 3:
-            se, de = self.prompt_encoder(points=pt, boxes=None, masks=None)
-            low_res_masks, _ = self.mask_decoder(
-                image_embeddings=imge,
-                image_pe=self.prompt_encoder.get_dense_pe(),
-                sparse_prompt_embeddings=se,
-                dense_prompt_embeddings=de,
-                multimask_output=False)
-            masks = F.interpolate(low_res_masks, (256, 256), mode='bilinear',
-                                  align_corners=False)
-            return {'low_res_logits': low_res_masks, 'masks': masks}
-        low_res_masks, masks = [], []
-        for i in range(pt[0].shape[1]):
-            pti = (pt[0][:, i, :, :], pt[1][:, i, :])
-            sei, dei = self.prompt_encoder(points=pti, boxes=None, masks=None)
-            low_res_masksi, _ = self.mask_decoder(
-                image_embeddings=imge,
-                image_pe=self.prompt_encoder.get_dense_pe(),
-                sparse_prompt_embeddings=sei,
-                dense_prompt_embeddings=dei,
-                multimask_output=False)
-            masksi = F.interpolate(low_res_masksi, (256, 256),
-                                   mode='bilinear', align_corners=False)
-            low_res_masks.append(low_res_masksi)
-            masks.append(masksi)
-        low_res_masks = torch.stack(low_res_masks, dim=1)
-        masks = torch.stack(masks, dim=1)
-        masks = masks.reshape(masks.shape[0], -1, masks.shape[3],
-                              masks.shape[4])
-        low_res_masks = low_res_masks.reshape(
-            low_res_masks.shape[0], -1, low_res_masks.shape[3],
-            low_res_masks.shape[4])
+        se, de = self.prompt_encoder(points=None, boxes=bbox.view(-1, 4),
+                                     masks=None)
+        low_res_masks, _ = self.mask_decoder(
+            image_embeddings=imge,
+            image_pe=self.prompt_encoder.get_dense_pe(),
+            sparse_prompt_embeddings=se,
+            dense_prompt_embeddings=de,
+            multimask_output=False)
+        masks = F.interpolate(low_res_masks, (256, 256), mode='bilinear',
+                              align_corners=False)
         return {'low_res_logits': low_res_masks, 'masks': masks}
 
 

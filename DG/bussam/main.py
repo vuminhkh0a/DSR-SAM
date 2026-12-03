@@ -8,8 +8,8 @@ Repo:  https://github.com/bscs12/BUSSAM
 
 Single-source DG: trains on ONE source domain, evaluates on the two
 held-out target domains (leave-one-out benchmark, 3 sources x 2 targets
-= 6 cases). Prompts are the repo's click points (random foreground point
-for training, center foreground point for val/test).
+= 6 cases). Prompts are ground-truth bounding boxes from
+box_coords/box_coords.json (prompt_method='gt', default).
 """
 import os
 import sys
@@ -23,6 +23,12 @@ from DG.bussam.data import get_bussam_loaders
 from DG.bussam.model import build_bussam
 from DG.bussam.train import train_bussam
 from DG.bussam.test import test_bussam_on_target
+import utils.metrics as metrics_utils
+
+if os.environ.get('BUSSAM_RESULTS_FILE'):
+    metrics_utils.RESULT_FILE = os.environ['BUSSAM_RESULTS_FILE']
+if os.environ.get('BUSSAM_RESULT_SUFFIX'):
+    metrics_utils.RESULT_SUFFIX = os.environ['BUSSAM_RESULT_SUFFIX']
 
 set_seed()
 
@@ -34,7 +40,7 @@ def run_single_source(source, targets, cfg, runner):
     # Reseed per source so a case does not depend on RNG consumed by earlier
     # sources (same reproducibility policy as DSR-SAM).
     set_seed(cfg.get('seed', 42))
-    cfg['model_dir'] = 'weights/bussam/'
+    cfg['model_dir'] = os.environ.get('BUSSAM_WEIGHT_DIR', 'weights/bussam/')
     cfg['prefix'] = f'{cfg["model_type"]}_bussam_s_{source}'
     if os.environ.get('BUSSAM_SMOKE') == '1':
         cfg['prefix'] += '_smoke'
@@ -64,6 +70,8 @@ def run_single_source(source, targets, cfg, runner):
                 source, image_size=cfg['image_size'],
                 batch_size=cfg['batch_size'], num_workers=cfg['num_workers'],
                 pin_memory=cfg['pin_memory'],
+                prompt_method=cfg['prompt_method'],
+                yolo_size=cfg['prompt_yolo_size'],
             )
             runner.register_loaders(train_loader)
             runner.register_loaders(val_loader)
@@ -94,6 +102,8 @@ def run_single_source(source, targets, cfg, runner):
                     num_workers=cfg['num_workers'], pin_memory=cfg['pin_memory'],
                     source_name=source, model_type=cfg['model_type'],
                     write_results=cfg['write_results'], weight_tag=weight_tag,
+                    prompt_method=cfg['prompt_method'],
+                    yolo_size=cfg['prompt_yolo_size'],
                 )
             print(f'{"="*70}')
 
@@ -124,6 +134,10 @@ CONFIG = {
 
     'model_type': 'vit_b',
     'checkpoint': 'weights/sam/sam_vit_b_01ec64.pth',
+    # Prompt source: 'gt' -> box_coords/box_coords.json (default);
+    # 'yolov8' -> box_coords/box_coords_yolov8_<size>.json
+    'prompt_method': os.environ.get('PROMPT_METHOD', 'gt'),
+    'prompt_yolo_size': os.environ.get('PROMPT_YOLO_SIZE', 'm'),
 }
 
 SINGLE_SOURCE_RUNS = [

@@ -14,6 +14,7 @@ import sys
 import time
 
 import torch
+import torch.nn.functional as F
 import torch.nn as nn
 import torch.optim as optim
 
@@ -37,7 +38,7 @@ def dice_coeff(pred, label):
 
 def calc_loss(outputs, masks, dice_weight=0.8):
     probs = torch.sigmoid(outputs['masks'])
-    loss_ce = bce_loss(probs, masks)
+    loss_ce = F.binary_cross_entropy_with_logits(outputs['masks'], masks)
     loss_dice = dice_coeff(probs, masks)
     loss = (1 - dice_weight) * loss_ce + dice_weight * loss_dice
     return loss, loss_ce, loss_dice
@@ -110,7 +111,7 @@ def validate_epoch(model, loader, device, cfg):
                         image_size=images.shape[-1])
         probs = torch.sigmoid(outputs['masks'].float())
 
-        running_loss += (0.5 * loss_ce(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
+        running_loss += (0.5 * F.binary_cross_entropy(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
         results = metric_dice_iou_prec_rec_hd95(y_pred=probs, y_true=masks,
                                                 with_hd95=True, threshold=0.5)
         running_dice += results['dice']

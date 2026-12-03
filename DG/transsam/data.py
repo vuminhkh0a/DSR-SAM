@@ -91,8 +91,7 @@ def get_transsam_loaders(source_name, image_size, batch_size, num_workers,
         batch_size, shuffle=True, num_workers=num_workers,
         pin_memory=pin_memory, drop_last=True)
     val_loader = _make_loader(
-        TranssamDataset(val_imgs, val_masks, image_size=image_size,
-                        augment=False),
+        TranssamDataset(val_imgs, val_masks, image_size=image_size),
         batch_size, shuffle=False, num_workers=num_workers,
         pin_memory=pin_memory)
     return train_loader, val_loader

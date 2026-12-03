@@ -1,4 +1,5 @@
 import torch
+import torch.nn.functional as F
 import numpy as np
 from utils.metrics import *
 
@@ -24,7 +25,7 @@ def evaluate(model, model_name, device, loader, with_loss, with_hd95, print_resu
                 preds = model(images)
 
             if with_loss:
-                loss = 0.5 * loss_ce(y_pred=preds, y_true=masks) + 0.5 * loss_dice(y_pred=preds, y_true=masks)     
+                loss = 0.5 * F.binary_cross_entropy(preds, masks) + 0.5 * loss_dice(y_pred=preds, y_true=masks)     
                 running_loss += loss.item()
             results = metric_dice_iou_prec_rec_hd95(y_pred=preds, y_true=masks, with_hd95=with_hd95, threshold=0.5, eps=1e-7)
             running_dice += results['dice']

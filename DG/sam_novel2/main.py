@@ -153,8 +153,8 @@ CONFIG = {
     'rank': 8,
     'out_hw': 256,
 
-    'lmd_load': 0.1,
-    'lmd_imp': 0.1,
+    'lmd_load': 0.0,
+    'lmd_imp': 0.0,
 
     'prompt_method': os.environ.get('PROMPT_METHOD', 'gt'),
     'prompt_yolo_size': os.environ.get('PROMPT_YOLO_SIZE', 'm'),
@@ -169,8 +169,8 @@ CONFIG = {
     'use_moe': True,
     'fusion_mode': 'all',
     'fa_rank': 4,
-    'moe_num_experts': 8,
-    'moe_top_k': 2,
+    'moe_num_experts': 24,
+    'moe_top_k': 3,
     'moe_filter_type': 'gaussian',
     'moe_filter_mode': 'select',
     'moe_patch_size': 16,

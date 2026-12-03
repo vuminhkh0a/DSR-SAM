@@ -5,14 +5,16 @@ MA-SAM: Modality-agnostic SAM Adaptation for 3D Medical Image Segmentation
 Pure-PyTorch port of the official repo's bbox variant
 (MA-SAM/sam_fact_tt_image_encoder_bbox.py + trainer_bbox.py):
 
-  * SAM ViT-B image encoder with lightweight 3D adapters inserted into
-    every transformer block (before and after the attention layer).
+  * SAM ViT-B image encoder with lightweight 2D adapters inserted into
+    every transformer block (before and after the attention layer). The
+    original MA-SAM uses 3D Conv3d(depth) adapters; this 2D benchmark uses
+    Conv2d(3x3) adapters so they model spatial context on single slices.
     (The repo default checkpoint is ViT-H; this benchmark uses the
     original SAM ViT-B backbone, model_type='vit_b'.)
   * FacT (Factorized Tensor) low-rank adaptation of the query/value
     projections: shared factors U/V (d x r / r x d) and per-block factors
     q_FacTs / v_FacTs (r x r), with s = 1.
-  * All SAM pre-trained image-encoder weights are frozen; only the 3D
+  * All SAM pre-trained image-encoder weights are frozen; only the 2D
     adapters, FacT factors, the prompt encoder and the mask decoder are
     updated (fully fine-tuned mask decoder with progressive upsampling).
   * Mask decoder outputs num_classes + 1 masks (channel 0 = background),
@@ -169,7 +171,7 @@ class PatchEmbed(nn.Module):
 
 
 class Block(nn.Module):
-    """ViT block with two lightweight 3D adapters (repo image_encoder.py)."""
+    """ViT block with two lightweight 2D adapters (repo image_encoder.py)."""
 
     def __init__(self, dim: int, num_heads: int, mlp_ratio: float = 4.0,
                  qkv_bias: bool = True, norm_layer: Type[nn.Module] = nn.LayerNorm,
@@ -185,19 +187,19 @@ class Block(nn.Module):
         self.mlp = MLPBlock(embedding_dim=dim, mlp_dim=int(dim * mlp_ratio), act=act_layer)
         self.window_size = window_size
 
-        # 3D adapters (before and after the attention layer)
+        # 2D adapters (before and after the attention layer)
         self.adapter_channels = 384
         self.adapter_linear_down = nn.Linear(dim, self.adapter_channels, bias=False)
         self.adapter_linear_up = nn.Linear(self.adapter_channels, dim, bias=False)
-        self.adapter_conv = nn.Conv3d(self.adapter_channels, self.adapter_channels,
-                                      kernel_size=(3, 1, 1), padding='same')
+        self.adapter_conv = nn.Conv2d(self.adapter_channels, self.adapter_channels,
+                                      kernel_size=3, padding='same')
         self.adapter_act = nn.GELU()
         self.adapter_norm = norm_layer(dim)
 
         self.adapter_linear_down_2 = nn.Linear(dim, self.adapter_channels, bias=False)
         self.adapter_linear_up_2 = nn.Linear(self.adapter_channels, dim, bias=False)
-        self.adapter_conv_2 = nn.Conv3d(self.adapter_channels, self.adapter_channels,
-                                        kernel_size=(3, 1, 1), padding='same')
+        self.adapter_conv_2 = nn.Conv2d(self.adapter_channels, self.adapter_channels,
+                                        kernel_size=3, padding='same')
         self.adapter_act_2 = nn.GELU()
         self.adapter_norm_2 = norm_layer(dim)
 
@@ -607,14 +609,13 @@ class _Fact_tt_Attention(nn.Module):
 
 
 class _Fact_tt_Block(nn.Module):
-    """Transformer block with two 3D adapters and FacT attention."""
+    """Transformer block with two 2D adapters and FacT attention."""
 
     def __init__(self, block: nn.Module) -> None:
         super().__init__()
         self.Block = block
 
-    def _adapter(self, x, FacTu, FacTv, d_size, second=False):
-        b_size, hw_size = x.shape[0], x.shape[1]
+    def _adapter(self, x, second=False):
         if second:
             norm, down, conv, act, up = (self.Block.adapter_norm_2,
                                          self.Block.adapter_linear_down_2,
@@ -630,19 +631,16 @@ class _Fact_tt_Block(nn.Module):
         shortcut = x
         x = norm(x)
         x = down(x)
-        x = x.contiguous().view(int(b_size / d_size), d_size, hw_size, hw_size,
-                                self.Block.adapter_channels)
-        x = torch.permute(x, (0, -1, 1, 2, 3))
-        x = conv(x)
-        x = torch.permute(x, (0, 2, 3, 4, 1))
-        x = x.contiguous().view(b_size, hw_size, hw_size, self.Block.adapter_channels)
+        # [B, H, W, C] -> [B, C, H, W] for the 2D adapter conv.
+        x = conv(x.permute(0, 3, 1, 2))
+        x = x.permute(0, 2, 3, 1)
         x = act(x)
         x = up(x)
         x = shortcut + x
         return x
 
-    def forward(self, x: torch.Tensor, FacTu: nn.Module, FacTv: nn.Module, d_size: int) -> torch.Tensor:
-        x = self._adapter(x, FacTu, FacTv, d_size, second=False)
+    def forward(self, x: torch.Tensor, FacTu: nn.Module, FacTv: nn.Module) -> torch.Tensor:
+        x = self._adapter(x, second=False)
 
         shortcut = x
         x = self.Block.norm1(x)
@@ -654,7 +652,7 @@ class _Fact_tt_Block(nn.Module):
             x = window_unpartition(x, self.Block.window_size, pad_hw, (H, W))
         x = shortcut + x
 
-        x = self._adapter(x, FacTu, FacTv, d_size, second=True)
+        x = self._adapter(x, second=True)
         x = x + self.Block.mlp(self.Block.norm2(x))
         return x
 
@@ -667,12 +665,12 @@ class _Fact_tt_ImageEncoderViT(nn.Module):
         self.FacTv = FacTv
         self.img_size = self.ImageEncoderViT.img_size
 
-    def forward(self, x: torch.Tensor, d_size: int) -> torch.Tensor:
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
         x = self.ImageEncoderViT.patch_embed(x)
         if self.ImageEncoderViT.pos_embed is not None:
             x = x + self.ImageEncoderViT.pos_embed
         for blk in self.ImageEncoderViT.blocks:
-            x = blk(x, self.FacTu, self.FacTv, d_size)
+            x = blk(x, self.FacTu, self.FacTv)
         x = self.ImageEncoderViT.neck(x.permute(0, 3, 1, 2))
         return x
 
@@ -698,12 +696,13 @@ class Sam(nn.Module):
         return self.forward_train(batched_input, multimask_output, image_size, bbox_input)
 
     def forward_train(self, batched_input, multimask_output, image_size, bbox_input):
-        b_size, hw_size, d_size = batched_input.shape[0], batched_input.shape[-2], batched_input.shape[1]
+        # 2D images only: (B, 3, H, W) -> (B*1, 3, H, W) slices.
+        b_size, hw_size = batched_input.shape[0], batched_input.shape[-2]
         batched_input = batched_input.contiguous().view(-1, 3, hw_size, hw_size)
         bbox_input = bbox_input.contiguous().view(-1, 4)
 
         input_images = self.preprocess(batched_input)
-        image_embeddings = self.image_encoder(input_images, d_size)
+        image_embeddings = self.image_encoder(input_images)
         sparse_embeddings, dense_embeddings = self.prompt_encoder(
             points=None, boxes=bbox_input, masks=None)
         low_res_masks, iou_predictions = self.mask_decoder(

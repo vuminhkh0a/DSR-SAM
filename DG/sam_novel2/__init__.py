@@ -20,7 +20,7 @@ FA:
 Loss:
     L_total = L_sup + lmd_load * L_load + lmd_imp * L_imp
     with the Shazeer et al. (2017) CV^2 load/importance losses.  The losses
-    are implemented but disabled in the studies (``lmd_load = lmd_imp = 0``).
+    are implemented but disabled by default (``lmd_load = lmd_imp = 0``).
 
 Entry points:
     DG/sam_novel2/main.py        -> full ``fa_moe`` model

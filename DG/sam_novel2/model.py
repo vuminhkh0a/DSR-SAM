@@ -1121,7 +1121,7 @@ def _init_frequency_branch(sam):
 def _build_sam(image_size, num_classes, checkpoint=None,
                out_hw=256, use_fft_branch=False, use_fa=False,
                use_moe=False, fusion_mode='all', fa_rank=4,
-               moe_num_experts=8, moe_top_k=2,
+               moe_num_experts=24, moe_top_k=3,
                moe_filter_type='gaussian', moe_filter_mode='select',
                moe_patch_size=16, moe_patch_out_channels=768,
                moe_patch_shared=False, moe_pos_embed_shared=False,

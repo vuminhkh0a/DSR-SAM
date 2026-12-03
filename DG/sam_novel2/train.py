@@ -12,6 +12,7 @@ import sys
 import time
 
 import torch
+import torch.nn.functional as F
 import torch.nn as nn
 import torch.optim as optim
 
@@ -23,7 +24,7 @@ class SegLoss(nn.Module):
 
     def forward(self, logits, targets):
         probs = torch.sigmoid(logits)
-        ce = loss_ce(probs, targets)
+        ce = F.binary_cross_entropy_with_logits(logits, targets)
         dice = loss_dice(probs, targets)
         return ce + dice, ce, dice
 
@@ -117,7 +118,7 @@ def validate_epoch(model, loader, device, lmd_load=0.1, lmd_imp=0.1):
         outputs = model(images, multimask_output=False,
                         image_size=images.shape[-1], bbox_input=bbox)
         probs = torch.sigmoid(outputs['masks'].float())
-        sup = (loss_ce(probs, masks) + loss_dice(probs, masks)) / 2
+        sup = (F.binary_cross_entropy(probs, masks) + loss_dice(probs, masks)) / 2
         total, _, _ = _aux_terms(outputs, sup, lmd_load, lmd_imp)
         running_total += total.item()
         running_sup += sup.item()

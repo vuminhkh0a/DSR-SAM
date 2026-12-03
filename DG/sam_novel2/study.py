@@ -51,8 +51,8 @@ def get_base_config(seed, weight_dir):
         'checkpoint': 'weights/sam/sam_vit_b_01ec64.pth',
 
         'fa_rank': 4,
-        'moe_num_experts': 8,
-        'moe_top_k': 2,
+        'moe_num_experts': 24,
+        'moe_top_k': 3,
         'moe_filter_type': 'gaussian',
         'moe_filter_mode': 'select',
         'moe_patch_size': 16,

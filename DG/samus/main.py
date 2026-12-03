@@ -10,8 +10,8 @@ Repo:  https://github.com/xianlin7/SAMUS (manual SAMUS branch with
 
 Single-source DG: trains on ONE source domain, evaluates on the two
 held-out target domains (leave-one-out benchmark, 3 sources x 2 targets
-= 6 cases). Prompts are the repo's click points (random foreground
-point for training, center foreground point for val/test).
+= 6 cases). Prompts are ground-truth bounding boxes from
+box_coords/box_coords.json (prompt_method='gt', default).
 """
 import os
 import sys
@@ -25,6 +25,12 @@ from DG.samus.data import get_samus_loaders
 from DG.samus.model import build_samus
 from DG.samus.train import train_samus
 from DG.samus.test import test_samus_on_target
+import utils.metrics as metrics_utils
+
+if os.environ.get('SAMUS_RESULTS_FILE'):
+    metrics_utils.RESULT_FILE = os.environ['SAMUS_RESULTS_FILE']
+if os.environ.get('SAMUS_RESULT_SUFFIX'):
+    metrics_utils.RESULT_SUFFIX = os.environ['SAMUS_RESULT_SUFFIX']
 
 set_seed()
 
@@ -36,7 +42,7 @@ def run_single_source(source, targets, cfg, runner):
     # Reseed per source so a case does not depend on RNG consumed by earlier
     # sources (same reproducibility policy as DSR-SAM).
     set_seed(cfg.get('seed', 42))
-    cfg['model_dir'] = 'weights/samus/'
+    cfg['model_dir'] = os.environ.get('SAMUS_WEIGHT_DIR', 'weights/samus/')
     cfg['prefix'] = f'{cfg["model_type"]}_samus_s_{source}'
     if os.environ.get('SAMUS_SMOKE') == '1':
         cfg['prefix'] += '_smoke'
@@ -66,6 +72,8 @@ def run_single_source(source, targets, cfg, runner):
                 source, image_size=cfg['image_size'],
                 batch_size=cfg['batch_size'], num_workers=cfg['num_workers'],
                 pin_memory=cfg['pin_memory'],
+                prompt_method=cfg['prompt_method'],
+                yolo_size=cfg['prompt_yolo_size'],
             )
             runner.register_loaders(train_loader)
             runner.register_loaders(val_loader)
@@ -96,6 +104,8 @@ def run_single_source(source, targets, cfg, runner):
                     num_workers=cfg['num_workers'], pin_memory=cfg['pin_memory'],
                     source_name=source, model_type=cfg['model_type'],
                     write_results=cfg['write_results'], weight_tag=weight_tag,
+                    prompt_method=cfg['prompt_method'],
+                    yolo_size=cfg['prompt_yolo_size'],
                 )
             print(f'{"="*70}')
 
@@ -110,7 +120,12 @@ CONFIG = {
     'num_workers': 4,
     'pin_memory': True,
     'device': get_device(),  # CUDA_DEVICE from y_DG/.env
-    'seed': 42,                 # RNG seed (reset per source for reproducibility)
+    'seed': int(os.environ.get('SEED', 42)),  # RNG seed (reset per source)
+
+    # Prompt source: 'gt' -> box_coords/box_coords.json (default);
+    # 'yolov8' -> box_coords/box_coords_yolov8_<size>.json
+    'prompt_method': os.environ.get('PROMPT_METHOD', 'gt'),
+    'prompt_yolo_size': os.environ.get('PROMPT_YOLO_SIZE', 'm'),
 
     'n_epochs': 100,
     'base_lr': 0.0005,          # repo train.py --base_lr

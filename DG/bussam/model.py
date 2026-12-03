@@ -15,7 +15,8 @@ Differences vs SAMUS (same training recipe: point prompts, 0.2*BCE +
 Freezing (repo modeling/samus.py): prompt encoder + mask decoder frozen;
 image encoder frozen except cnn_embed / post_pos_embed / Adapter /
 global-block rel_pos.
-Only point prompts are used (repo forward ignores bbox).
+Box prompts use the standard SAM corner embeddings (point_embeddings[2]/[3]),
+so no parameters are added; the legacy point-prompt path is kept via `pt`.
 """
 import math
 from functools import partial
@@ -624,8 +625,22 @@ class PromptEncoder(nn.Module):
         point_embedding[labels == 1] += self.point_embeddings[1].weight
         return point_embedding
 
+    def _embed_boxes(self, boxes: torch.Tensor) -> torch.Tensor:
+        boxes = boxes + 0.5
+        coords = boxes.reshape(-1, 2, 2)
+        corner_embedding = self.pe_layer.forward_with_coords(
+            coords, self.input_image_size)
+        corner_embedding[:, 0, :] += self.point_embeddings[2].weight
+        corner_embedding[:, 1, :] += self.point_embeddings[3].weight
+        return corner_embedding
+
     def forward(self, points, boxes, masks):
-        bs = points[0].shape[0] if points is not None else 1
+        if points is not None:
+            bs = points[0].shape[0]
+        elif boxes is not None:
+            bs = boxes.shape[0]
+        else:
+            bs = 1
         sparse_embeddings = torch.empty((bs, 0, self.embed_dim),
                                         device=self.point_embeddings[0].weight.device)
         if points is not None:
@@ -633,6 +648,10 @@ class PromptEncoder(nn.Module):
             point_embeddings = self._embed_points(coords, labels, pad=True)
             sparse_embeddings = torch.cat([sparse_embeddings,
                                            point_embeddings], dim=1)
+        if boxes is not None:
+            box_embeddings = self._embed_boxes(boxes)
+            sparse_embeddings = torch.cat([sparse_embeddings,
+                                           box_embeddings], dim=1)
         if masks is not None:
             dense_embeddings = self.mask_downscaling(masks)
         else:
@@ -906,10 +925,22 @@ class Bussam(nn.Module):
         return self.pixel_mean.device
 
     def forward(self, imgs: torch.Tensor,
-                pt: Tuple[torch.Tensor, torch.Tensor],
-                bbox: Optional[torch.Tensor] = None):
-        """Point-prompt forward (repo: bbox arg accepted but unused)."""
+                bbox: Optional[torch.Tensor] = None,
+                pt: Optional[Tuple[torch.Tensor, torch.Tensor]] = None):
+        """Box-prompt forward; the legacy point-prompt path is kept via `pt`."""
         imge = self.image_encoder(imgs)
+        if bbox is not None:
+            se, de = self.prompt_encoder(points=None, boxes=bbox.view(-1, 4),
+                                         masks=None)
+            low_res_masks, _ = self.mask_decoder(
+                image_embeddings=imge,
+                image_pe=self.prompt_encoder.get_dense_pe(),
+                sparse_prompt_embeddings=se,
+                dense_prompt_embeddings=de,
+                multimask_output=False)
+            masks = F.interpolate(low_res_masks, (256, 256), mode='bilinear',
+                                  align_corners=False)
+            return {'low_res_logits': low_res_masks, 'masks': masks}
         if len(pt[0].shape) == 3:
             se, de = self.prompt_encoder(points=pt, boxes=None, masks=None)
             low_res_masks, _ = self.mask_decoder(

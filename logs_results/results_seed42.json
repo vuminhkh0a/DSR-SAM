@@ -1,0 +1,14 @@
+[
+  {"name": "gpu3_vit_b_medsam_t_OTU_testonly_manual_seed42",
+   "results": {"dice": 91.31, "iou": 84.63, "precision": 93.7, "recall": 89.81, "hd95": 9.8}},
+  {"name": "gpu3_vit_b_medsam_t_OVATUS_testonly_manual_seed42",
+   "results": {"dice": 95.13, "iou": 90.8, "precision": 96.4, "recall": 94.07, "hd95": 8.25}},
+  {"name": "gpu3_vit_b_medsam_t_USOVA_testonly_manual_seed42",
+   "results": {"dice": 85.7, "iou": 75.97, "precision": 83.3, "recall": 90.04, "hd95": 28.28}},
+  {"name": "gpu3_vit_b_sammed2d_t_OTU_testonly_manual_seed42",
+   "results": {"dice": 75.42, "iou": 63.78, "precision": 90.86, "recall": 67.84, "hd95": 24.49}},
+  {"name": "gpu3_vit_b_sammed2d_t_OVATUS_testonly_manual_seed42",
+   "results": {"dice": 66.89, "iou": 53.45, "precision": 92.62, "recall": 55.54, "hd95": 38.27}},
+  {"name": "gpu3_vit_b_sammed2d_t_USOVA_testonly_manual_seed42",
+   "results": {"dice": 79.56, "iou": 67.04, "precision": 86.03, "recall": 75.34, "hd95": 46.02}}
+]

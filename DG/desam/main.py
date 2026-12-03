@@ -26,6 +26,12 @@ from DG.desam.model import build_desam
 from DG.desam.data import get_desam_loaders
 from DG.desam.train import train_desam
 from DG.desam.test import test_desam
+import utils.metrics as metrics_utils
+
+if os.environ.get('DESAM_RESULTS_FILE'):
+    metrics_utils.RESULT_FILE = os.environ['DESAM_RESULTS_FILE']
+if os.environ.get('DESAM_RESULT_SUFFIX'):
+    metrics_utils.RESULT_SUFFIX = os.environ['DESAM_RESULT_SUFFIX']
 
 set_seed()
 
@@ -45,7 +51,7 @@ def run_single_source(source, targets, cfg, device, runner):
     # Reseed per source so a case does not depend on RNG consumed by earlier
     # sources (same reproducibility policy as DSR-SAM).
     set_seed(cfg.get('seed', 42))
-    cfg['model_dir'] = 'weights/desam/'
+    cfg['model_dir'] = os.environ.get('DESAM_WEIGHT_DIR', 'weights/desam/')
     cfg['prefix'] = f'{cfg["model_type"]}_desam_s_{source}'
     if os.environ.get('DESAM_SMOKE') == '1':
         cfg['prefix'] += '_smoke'
@@ -120,7 +126,7 @@ def run_single_source(source, targets, cfg, device, runner):
 
 CONFIG = {
     'device': get_device(),  # CUDA_DEVICE from y_DG/.env
-    'seed': 42,                 # RNG seed (reset per source for reproducibility)
+    'seed': int(os.environ.get('SEED', 42)),  # RNG seed (reset per source)
     'model_type': 'vit_b',
     'checkpoint': CHECKPOINT,
     'n_epochs': 100,

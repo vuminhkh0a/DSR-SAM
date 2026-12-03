@@ -14,14 +14,17 @@ import sys
 import time
 
 import torch
+import torch.nn.functional as F
 import torch.optim as optim
 
 from utils.metrics import loss_ce, loss_dice, metric_dice_iou_prec_rec_hd95
 from utils.checkpoint import save_trainable
 
 
-def seg_loss(probs, masks):
-    return loss_ce(probs, masks) + loss_dice(probs, masks)
+def seg_loss(logits, masks):
+    probs = torch.sigmoid(logits)
+    return (F.binary_cross_entropy_with_logits(logits, masks)
+            + loss_dice(probs, masks))
 
 
 def lr_factor(epoch, n_epochs, warmup_epochs=10):
@@ -53,7 +56,7 @@ def train_one_epoch(model, loader, device, optimizer):
         optimizer.zero_grad()
         outputs = model(images, multimask_output=False,
                         image_size=images.shape[-1])
-        loss = seg_loss(torch.sigmoid(outputs['masks']), masks)
+        loss = seg_loss(outputs['masks'], masks)
         loss.backward()
         optimizer.step()
 
@@ -81,7 +84,7 @@ def validate_epoch(model, loader, device):
                         image_size=images.shape[-1])
         probs = torch.sigmoid(outputs['masks'].float())
 
-        running_loss += (0.5 * loss_ce(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
+        running_loss += (0.5 * F.binary_cross_entropy(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
         results = metric_dice_iou_prec_rec_hd95(y_pred=probs, y_true=masks,
                                                 with_hd95=True, threshold=0.5)
         running_dice += results['dice']

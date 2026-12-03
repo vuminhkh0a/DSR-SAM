@@ -45,7 +45,7 @@ def dicece_loss(y_pred, y_true, sigmoid=True, smooth=1e-5):
 
 def val_loss_bce_dice(y_pred, y_true):
     """(BCE + Dice) / 2 validation criterion."""
-    return 0.5 * loss_ce(y_pred, y_true) + 0.5 * loss_dice(y_pred, y_true)
+    return 0.5 * F.binary_cross_entropy(y_pred, y_true) + 0.5 * loss_dice(y_pred, y_true)
 
 
 def format_duration(seconds):

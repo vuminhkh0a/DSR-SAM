@@ -25,6 +25,12 @@ from DG.transsam.data import get_transsam_loaders
 from DG.transsam.model import build_transsam
 from DG.transsam.train import train_transsam
 from DG.transsam.test import test_transsam_on_target
+import utils.metrics as metrics_utils
+
+if os.environ.get('TRANSSAM_RESULTS_FILE'):
+    metrics_utils.RESULT_FILE = os.environ['TRANSSAM_RESULTS_FILE']
+if os.environ.get('TRANSSAM_RESULT_SUFFIX'):
+    metrics_utils.RESULT_SUFFIX = os.environ['TRANSSAM_RESULT_SUFFIX']
 
 set_seed()
 
@@ -36,7 +42,7 @@ def run_single_source(source, targets, cfg, runner):
     # Reseed per source so a case does not depend on RNG consumed by earlier
     # sources (same reproducibility policy as DSR-SAM).
     set_seed(cfg.get('seed', 42))
-    cfg['model_dir'] = 'weights/transsam/'
+    cfg['model_dir'] = os.environ.get('TRANSSAM_WEIGHT_DIR', 'weights/transsam/')
     cfg['prefix'] = f'{cfg["model_type"]}_transsam_s_{source}'
     if os.environ.get('TRANSSAM_SMOKE') == '1':
         cfg['prefix'] += '_smoke'

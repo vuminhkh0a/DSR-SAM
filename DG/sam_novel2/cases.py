@@ -30,8 +30,8 @@ HYPER_BASELINE_TAG = 'hyper_sam_lora'
 REFERENCE_BEST = {
     'moe_filter_type': 'gaussian',
     'moe_filter_mode': 'select',
-    'moe_num_experts': 8,
-    'moe_top_k': 2,
+    'moe_num_experts': 24,
+    'moe_top_k': 3,
     'lmd_imp': 0.0,
     'lmd_load': 0.0,
 }

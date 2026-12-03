@@ -115,7 +115,7 @@ def validate_epoch(model, loader, device):
             )
 
             probs = torch.sigmoid(mask_pred)
-            val_epoch_loss += (0.5 * loss_ce(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
+            val_epoch_loss += (0.5 * F.binary_cross_entropy(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
 
             results = metric_dice_iou_prec_rec_hd95(
                 y_pred=probs, y_true=masks,

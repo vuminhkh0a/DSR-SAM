@@ -6,7 +6,9 @@ Architecture (repo models/ImageEncoder/vit/adapter_block.py):
   * AdapterBlock: Space_Adapter after attention (with skip) +
     MLP_Adapter after the MLP (no skip, scale 0.5), mlp_ratio 0.25.
     The 3D Depth_Adapter branch (args.thd) is not used (2D data).
-  * Standard SAM prompt encoder (click points) + mask decoder.
+  * Standard SAM prompt encoder (GT box or legacy click points) + mask
+    decoder. Box prompts reuse the existing corner embeddings
+    (point_embeddings[2]/[3]), so no parameters are added.
   * Freezing (repo function.py, mod sam_adpt): image encoder frozen
     except "Adapter" params; mask decoder + prompt encoder trainable.
 """
@@ -376,8 +378,22 @@ class PromptEncoder(nn.Module):
         point_embedding[labels == 1] += self.point_embeddings[1].weight
         return point_embedding
 
+    def _embed_boxes(self, boxes: torch.Tensor) -> torch.Tensor:
+        boxes = boxes + 0.5
+        coords = boxes.reshape(-1, 2, 2)
+        corner_embedding = self.pe_layer.forward_with_coords(
+            coords, self.input_image_size)
+        corner_embedding[:, 0, :] += self.point_embeddings[2].weight
+        corner_embedding[:, 1, :] += self.point_embeddings[3].weight
+        return corner_embedding
+
     def forward(self, points, boxes, masks):
-        bs = points[0].shape[0] if points is not None else 1
+        if points is not None:
+            bs = points[0].shape[0]
+        elif boxes is not None:
+            bs = boxes.shape[0]
+        else:
+            bs = 1
         sparse_embeddings = torch.empty((bs, 0, self.embed_dim),
                                         device=self.point_embeddings[0].weight.device)
         if points is not None:
@@ -385,6 +401,10 @@ class PromptEncoder(nn.Module):
             point_embeddings = self._embed_points(coords, labels, pad=True)
             sparse_embeddings = torch.cat([sparse_embeddings,
                                            point_embeddings], dim=1)
+        if boxes is not None:
+            box_embeddings = self._embed_boxes(boxes)
+            sparse_embeddings = torch.cat([sparse_embeddings,
+                                           box_embeddings], dim=1)
         if masks is not None:
             dense_embeddings = self.mask_downscaling(masks)
         else:
@@ -646,17 +666,21 @@ class MedSA(nn.Module):
     def encode_image(self, x: torch.Tensor) -> torch.Tensor:
         return self.image_encoder(self.preprocess(x))
 
-    def prompt_encode(self, pt):
+    def prompt_encode(self, bbox=None, pt=None):
+        if bbox is not None:
+            return self.prompt_encoder(points=None, boxes=bbox.view(-1, 4),
+                                       masks=None)
         coords, labels = pt
         return self.prompt_encoder(points=(coords, labels), boxes=None,
                                    masks=None)
 
     def forward(self, imgs: torch.Tensor,
-                pt: Tuple[torch.Tensor, torch.Tensor],
-                image_size: int):
-        """Click-prompt forward (repo function.py, 2D path)."""
+                bbox: Optional[torch.Tensor] = None,
+                image_size: int = 256,
+                pt: Optional[Tuple[torch.Tensor, torch.Tensor]] = None):
+        """Box-prompt forward; the legacy point path is kept via `pt`."""
         imge = self.encode_image(imgs)
-        se, de = self.prompt_encode(pt)
+        se, de = self.prompt_encode(bbox=bbox, pt=pt)
         low_res, _ = self.mask_decoder(
             image_embeddings=imge,
             image_pe=self.prompt_encoder.get_dense_pe(),

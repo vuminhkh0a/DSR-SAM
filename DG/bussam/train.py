@@ -77,11 +77,9 @@ def train_one_epoch(model, loader, device, optimizer, criterion, cfg,
     running_dice = 0.0
     lr_ = base_lr
 
-    for images, masks, pt, plabel in loader:
+    for images, masks, bbox in loader:
         images = images.to(device, non_blocking=True)
         masks = masks.to(device, non_blocking=True)
-        coords = pt.to(device, non_blocking=True)
-        labels = plabel.to(device, non_blocking=True)
 
         if warmup and iter_num < warmup_period:
             lr_ = base_lr * ((iter_num + 1) / warmup_period)
@@ -95,7 +93,7 @@ def train_one_epoch(model, loader, device, optimizer, criterion, cfg,
         iter_num += 1
 
         optimizer.zero_grad()
-        outputs = model(images, (coords, labels))
+        outputs = model(images, bbox.to(device, non_blocking=True))
         loss, loss_ce, loss_dice = criterion(outputs, masks)
         loss.backward()
         optimizer.step()
@@ -118,16 +116,14 @@ def validate_epoch(model, loader, device, criterion):
     running_recall = 0.0
     running_hd95 = 0.0
 
-    for images, masks, pt, plabel in loader:
+    for images, masks, bbox in loader:
         images = images.to(device, non_blocking=True)
         masks = masks.to(device, non_blocking=True)
-        coords = pt.to(device, non_blocking=True)
-        labels = plabel.to(device, non_blocking=True)
 
-        outputs = model(images, (coords, labels))
+        outputs = model(images, bbox.to(device, non_blocking=True))
         probs = torch.sigmoid(outputs['masks'].float())
 
-        running_loss += (0.5 * loss_ce(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
+        running_loss += (0.5 * F.binary_cross_entropy(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
         results = metric_dice_iou_prec_rec_hd95(y_pred=probs, y_true=masks,
                                                 with_hd95=True, threshold=0.5)
         running_dice += results['dice']
