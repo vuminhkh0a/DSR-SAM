@@ -12,5 +12,9 @@
   {"name": "gpu2_vit_b_sammed2d_t_USOVA_testonly_manual_seed0",
    "results": {"dice": 79.56, "iou": 67.04, "precision": 86.03, "recall": 75.34, "hd95": 46.02}},
   {"name": "gpu2_vit_b_ultrasam_t_OTU_testonly_manual_seed0",
-   "results": {"dice": 93.83, "iou": 88.71, "precision": 94.28, "recall": 93.88, "hd95": 7.69}}
+   "results": {"dice": 93.83, "iou": 88.71, "precision": 94.28, "recall": 93.88, "hd95": 7.69}},
+  {"name": "gpu2_vit_b_ultrasam_t_OVATUS_testonly_manual_seed0",
+   "results": {"dice": 94.39, "iou": 89.5, "precision": 98.46, "recall": 90.83, "hd95": 9.62}},
+  {"name": "gpu2_vit_b_ultrasam_t_USOVA_testonly_manual_seed0",
+   "results": {"dice": 79.36, "iou": 67.67, "precision": 90.83, "recall": 71.76, "hd95": 35.58}}
 ]

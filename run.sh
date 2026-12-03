@@ -20,6 +20,15 @@
 # Seeds run in PARALLEL by default, one per GPU from DEVICES
 # (default: cuda:3,cuda:2,cuda:0). Set PARALLEL=0 for sequential,
 # or DEVICES="cuda:3" to force all seeds onto one GPU.
+#
+# Launch: each seed is started with `nohup ... &` (same pattern as
+# ICCR-Net/run.sh), so it survives closing the terminal, VS Code or the SSH
+# session, and keeps running after you turn your computer off.
+# The script then follows the three seed logs: Ctrl-C stops only that tail,
+# the runs keep going.
+# Follow: tail -F logs_results/log_seed42.txt logs_results/log_seed0.txt \
+#                  logs_results/log_seed100.txt
+# Stop  : pkill -f 'DG[.]sota[.]run_sota'
 # =============================================================================
 set -u
 
@@ -80,11 +89,14 @@ run_seed() {
     export SOTA_LOG_FILE="$log"
     export SOTA_RESULTS_FILE="$res"
     export SAM_NOVEL2_RESULTS_FILE="$res"
-    if python3 -u -m DG.sota.run_sota --study none >> "$log" 2>&1; then
-        echo "[seed $seed] done (device $device) -> $res"
-    else
-        echo "[seed $seed] FAILED (exit $?) -> $log"
-    fi
+
+    # Same launch pattern as ICCR-Net/run.sh: nohup + `&` detaches the run from
+    # this shell, so SIGHUP from a closed terminal / SSH session does not kill
+    # it. stdin is /dev/null, output goes to this seed's own log file.
+    touch "$log"
+    nohup python3 -u -m DG.sota.run_sota --study none < /dev/null >> "$log" 2>&1 &
+    LAST_PID=$!
+    echo "[seed $seed] started (device $device, pid $LAST_PID) -> $log"
 }
 
 # Split the device list into an array.
@@ -97,12 +109,24 @@ if [ "$PARALLEL" = "1" ]; then
     i=0
     for seed in $SEEDS; do
         dev="${DEV_ARRAY[$((i % ${#DEV_ARRAY[@]}))]}"
-        run_seed "$seed" "$dev" &
+        run_seed "$seed" "$dev"
         i=$((i + 1))
     done
-    wait
 else
     for seed in $SEEDS; do
         run_seed "$seed" "${DEV_ARRAY[0]}"
+        if wait "$LAST_PID"; then
+            echo "[seed $seed] done -> $OUT/results_seed${seed}.json"
+        else
+            echo "[seed $seed] FAILED (exit $?) -> $OUT/log_seed${seed}.txt"
+        fi
     done
 fi
+
+# Follow the three seed logs (one file per seed), like ICCR-Net's `tail -f`.
+# Ctrl-C stops only this tail; the runs keep going in the background.
+SEED_LOGS=()
+for seed in $SEEDS; do
+    SEED_LOGS+=("$OUT/log_seed${seed}.txt")
+done
+tail -F "${SEED_LOGS[@]}"
