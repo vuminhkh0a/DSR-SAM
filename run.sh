@@ -1,42 +1,47 @@
 #!/usr/bin/env bash
 # =============================================================================
-# SOTA benchmark launcher: 3 seeds -> 3 result files + 3 log files.
+# SAM-novel2 hyperparameter-study launcher: 3 seeds -> 3 logs + 3 results.
 #
-# ONE phase per seed: `DG.sota.run_sota --study none` runs every method on
-# BOTH combos, in this order per combo:
-#   zero_shot       : medsam, sammed2d, ultrasam
-#   unet_based      : unet, dualnormalization, mi_segnet, maxstyle
-#   prompt_free_sam : transsam, cosam, nora, dapsam, sammed, desam  (no GT box)
-#   other           : masam, samus, sr_sam, bussam, medsa            (GT box)
-#   sam_novel2      : combo-aware run (in-domain + 2 OOD per source)
+# One `DG.sam_novel2.run_studies` orchestrator, which spawns one process per
+# seed - ALL THREE ON THE SAME SINGLE GPU (cuda:3 by default, in parallel) -
+# and then picks the winning case.  Each seed runs the
+# 26-case grid (hyper_sam_lora baseline + N in {8,16,24,32,40} x K in {1..5})
+# on BOTH combos and all three sources of each combo:
+#   ovarian : OTU, OVATUS, USOVA
+#   breast  : BUS_UC, BUSBRA, BUSI_WHU
 #
-# Combos: ovarian (OTU, OVATUS, USOVA) -> breast (BUS_UC, BUSBRA, BUSI_WHU).
+# SHUFFLE_BANDS defaults to 1 here: the same 26 cases with the MBPFMoE band
+# shuffle on, every output tagged `shuffleTrue`.  Use SHUFFLE_BANDS=0 ./run.sh
+# for the plain study.
 #
-# Artifacts per seed <seed> in {42, 0, 100}:
-#   logs_results/log_seed<seed>.txt
-#   logs_results/results_seed<seed>.json
+# Artifacts per seed <seed> in SEEDS={42,0,100}:
+#   logs_results/log_sam_novel2_hyper_[shuffleTrue_]seed<seed>.txt
+#   logs_results/results_sam_novel2_hyper_[shuffleTrue_]seed<seed>.json
+#   weights/sam_novel2/[shuffleTrue_]sam_novel2_seed<seed>_..._best.pth
+# plus logs_results/sam_novel2_hyper_[shuffleTrue_]best.json at the end.
 #
-# Settings: EPOCHS defaults to 100, PATIENCE to 20 (override with EPOCHS=/PATIENCE=).
-# Seeds run in PARALLEL by default, one per GPU from DEVICES
-# (default: cuda:3,cuda:2,cuda:0). Set PARALLEL=0 for sequential,
-# or DEVICES="cuda:3" to force all seeds onto one GPU.
+# Settings (all overridable in the environment):
+#   SEEDS="42 0 100"                  seeds, one process per seed
+#   DEVICES="cuda:3"                  ONE physical GPU; all seeds share it
+#   EPOCHS=100                        epochs per run
+#   COMBOS="ovarian,breast"           SOTA-style combo split; both by default
+#   SHUFFLE_BANDS=1                   0 = plain study, 1 = band-shuffle study
 #
-# Launch: each seed is started with `nohup ... &` (same pattern as
-# ICCR-Net/run.sh), so it survives closing the terminal, VS Code or the SSH
-# session, and keeps running after you turn your computer off.
-# The script then follows the three seed logs: Ctrl-C stops only that tail,
-# the runs keep going.
-# Follow: tail -F logs_results/log_seed42.txt logs_results/log_seed0.txt \
-#                  logs_results/log_seed100.txt
-# Stop  : pkill -f 'DG[.]sota[.]run_sota'
+# The orchestrator detaches every seed process (start_new_session=True) and
+# this script only `tail -F`s their logs, so the runs survive a closed
+# terminal, VS Code or the SSH session (but not a reboot).  Ctrl-C here stops
+# only the tail.
+# Follow: tail -F logs_results/log_sam_novel2_hyper_*seed*.txt
+# Stop  : pkill -f 'DG[.]sam_novel2[.]main_h'
+#         pkill -f 'DG[.]sam_novel2[.]run_studies'
+#
+# The previous SOTA-benchmark launcher is still in git history:
+#   git show HEAD:run.sh
 # =============================================================================
 set -u
 
-# Requested fixed entry point.
-cd
-cd /mnt/nvme0/home/utbt/KhoaVM/y_DG
-
-# Resolve the project directory from THIS script, not from the caller's cwd.
+# Fixed entry point (same as before): repo root, regardless of caller cwd.
+cd /mnt/nvme0/home/utbt/KhoaVM/y_DG 2>/dev/null || true
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR" || { echo "ERROR: cannot cd to $SCRIPT_DIR"; exit 1; }
 source ~/KhoaVM/khoa-env/bin/activate
@@ -45,88 +50,68 @@ export PYTHONWARNINGS=ignore
 unset CUDA_VISIBLE_DEVICES
 
 SEEDS="${SEEDS:-42 0 100}"
+# ONE GPU: every seed process runs on this same physical device, in parallel.
+# (Set DEVICES="cuda:3,cuda:2,cuda:0" to go back to one GPU per seed.)
+DEVICES="${DEVICES:-cuda:3}"
 EPOCHS="${EPOCHS:-100}"
-PATIENCE="${PATIENCE:-20}"
-PARALLEL="${PARALLEL:-1}"
-DEVICES="${DEVICES:-cuda:3,cuda:2,cuda:0}"
+COMBOS="${COMBOS:-ovarian,breast}"
+SHUFFLE_BANDS="${SHUFFLE_BANDS:-1}"
+
 # Reduce allocator fragmentation on long runs.
 export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
-COMBOS="${COMBOS:-ovarian,breast}"
 
-# Absolute output paths so parallel subshells never depend on cwd.
-OUT="${OUT:-logs_results}"
-case "$OUT" in /*) ;; *) OUT="$SCRIPT_DIR/$OUT" ;; esac
+# run_studies reads comma-separated lists.
+export SAM_NOVEL2_SEEDS="$(echo $SEEDS | tr -s ' ' ',')"
+export SAM_NOVEL2_DEVICES="$DEVICES"
+export SAM_NOVEL2_EPOCHS="$EPOCHS"
+export SAM_NOVEL2_COMBOS="$COMBOS"
+# One device + PARALLEL=1 => every seed runs at once on that device.
+export SAM_NOVEL2_PARALLEL="${SAM_NOVEL2_PARALLEL:-1}"
+export SHUFFLE_BANDS
+export PROMPT_METHOD="${PROMPT_METHOD:-gt}"
+
+# Absolute output paths so the orchestrator and its children never depend on
+# cwd.
+OUT_DIR="${OUT_DIR:-logs_results}"
+case "$OUT_DIR" in /*) ;; *) OUT_DIR="$SCRIPT_DIR/$OUT_DIR" ;; esac
 WEIGHTS="$SCRIPT_DIR/weights"
-if ! mkdir -p "$OUT" "$WEIGHTS/sam_novel2"; then
-    echo "ERROR: cannot create $OUT or $WEIGHTS/sam_novel2"
+if ! mkdir -p "$OUT_DIR" "$WEIGHTS/sam_novel2"; then
+    echo "ERROR: cannot create $OUT_DIR or $WEIGHTS/sam_novel2"
     echo "       user=$(id -un) dir=$SCRIPT_DIR"
     echo "       fix permissions: chmod -R u+rwX,g+rwX \"$SCRIPT_DIR/logs_results\" \"$WEIGHTS\""
     exit 1
 fi
-if [ ! -w "$OUT" ]; then
-    echo "ERROR: $OUT is not writable by $(id -un)"
+if [ ! -w "$OUT_DIR" ]; then
+    echo "ERROR: $OUT_DIR is not writable by $(id -un)"
     exit 1
 fi
-echo "project: $SCRIPT_DIR"
-echo "logs   : $OUT"
+export SAM_NOVEL2_OUT_DIR="$OUT_DIR"
 
-run_seed() {
-    local seed="$1"
-    local device="$2"
-    local log="$OUT/log_seed${seed}.txt"
-    local res="$OUT/results_seed${seed}.json"
-
-    export CUDA_DEVICE="$device"
-    export SEED="$seed"
-    export PYTHONHASHSEED="$seed"
-
-    export SOTA_SEEDS="$seed"
-    export SOTA_EPOCHS="$EPOCHS"
-    export SOTA_PATIENCE="$PATIENCE"
-    export SOTA_COMBOS="$COMBOS"
-    export SOTA_PROMPT_METHOD="gt"
-    export SOTA_PROMPT_TAG="manual"
-    export SOTA_LOG_FILE="$log"
-    export SOTA_RESULTS_FILE="$res"
-    export SAM_NOVEL2_RESULTS_FILE="$res"
-
-    # Same launch pattern as ICCR-Net/run.sh: nohup + `&` detaches the run from
-    # this shell, so SIGHUP from a closed terminal / SSH session does not kill
-    # it. stdin is /dev/null, output goes to this seed's own log file.
-    touch "$log"
-    nohup python3 -u -m DG.sota.run_sota --study none < /dev/null >> "$log" 2>&1 &
-    LAST_PID=$!
-    echo "[seed $seed] started (device $device, pid $LAST_PID) -> $log"
-}
-
-# Split the device list into an array.
-IFS=',' read -r -a DEV_ARRAY <<< "$DEVICES"
-if [ "${#DEV_ARRAY[@]}" -eq 0 ]; then
-    DEV_ARRAY=("cuda:3")
-fi
-
-if [ "$PARALLEL" = "1" ]; then
-    i=0
-    for seed in $SEEDS; do
-        dev="${DEV_ARRAY[$((i % ${#DEV_ARRAY[@]}))]}"
-        run_seed "$seed" "$dev"
-        i=$((i + 1))
-    done
+if [ "$SHUFFLE_BANDS" = "1" ]; then
+    TAG="shuffleTrue_"
+    SUFFIX="_shuffleTrue"
 else
-    for seed in $SEEDS; do
-        run_seed "$seed" "${DEV_ARRAY[0]}"
-        if wait "$LAST_PID"; then
-            echo "[seed $seed] done -> $OUT/results_seed${seed}.json"
-        else
-            echo "[seed $seed] FAILED (exit $?) -> $OUT/log_seed${seed}.txt"
-        fi
-    done
+    TAG=""
+    SUFFIX=""
 fi
+LAUNCH_LOG="$OUT_DIR/log_sam_novel2_study${SUFFIX}.txt"
 
-# Follow the three seed logs (one file per seed), like ICCR-Net's `tail -f`.
-# Ctrl-C stops only this tail; the runs keep going in the background.
+echo "project : $SCRIPT_DIR"
+echo "outputs : $OUT_DIR"
+echo "study   : hyper (26 cases) | combos=$COMBOS | shuffle_bands=$SHUFFLE_BANDS"
+echo "seeds   : $SAM_NOVEL2_SEEDS"
+echo "devices : $DEVICES (all seeds on this one GPU, in parallel)"
+echo "epochs  : $EPOCHS"
+
+# nohup + `&`: the orchestrator survives SIGHUP from a closed terminal/SSH
+# session, and its children are started with start_new_session=True.
+touch "$LAUNCH_LOG"
+nohup python3 -u -m DG.sam_novel2.run_studies < /dev/null >> "$LAUNCH_LOG" 2>&1 &
+LAUNCH_PID=$!
+echo "orchestrator started (pid $LAUNCH_PID) -> $LAUNCH_LOG"
+
 SEED_LOGS=()
 for seed in $SEEDS; do
-    SEED_LOGS+=("$OUT/log_seed${seed}.txt")
+    SEED_LOGS+=("$OUT_DIR/log_sam_novel2_hyper_${TAG}seed${seed}.txt")
 done
 tail -F "${SEED_LOGS[@]}"

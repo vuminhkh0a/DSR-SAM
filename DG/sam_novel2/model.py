@@ -325,6 +325,10 @@ class MBPFMoE(nn.Module):
         T       = topk(h, K)
         g       = softmax(h_T)
         f_moe   = sum_{i in T} g_i * E_i(e_i)
+
+    ``shuffle_bands=True`` (training only) permutes, independently per sample
+    in the batch, which band-pass image feeds which expert slot; everything
+    else is unchanged.  Outside training the identity order is used.
     """
 
     def __init__(self, image_size: int = 256, in_chans: int = 3,
@@ -335,7 +339,8 @@ class MBPFMoE(nn.Module):
                  expert_hidden: int = 1024,
                  expert_activation: Type[nn.Module] = nn.GELU,
                  noise_train_only: bool = True, cv_eps: float = 1e-10,
-                 use_moe: bool = True) -> None:
+                 use_moe: bool = True,
+                 shuffle_bands: bool = False) -> None:
         super().__init__()
         if num_experts < 1:
             raise ValueError(f'num_experts must be >= 1, got {num_experts}')
@@ -353,6 +358,7 @@ class MBPFMoE(nn.Module):
         self.noise_train_only = bool(noise_train_only)
         self.cv_eps = float(cv_eps)
         self.use_moe = bool(use_moe)
+        self.shuffle_bands = bool(shuffle_bands)
 
         masks = build_band_masks(
             self.num_experts, self.image_size, filter_type, filter_mode,
@@ -407,21 +413,45 @@ class MBPFMoE(nn.Module):
             self.noise_gates = None
             self.experts = None
 
-    def _embedding(self, spectrum_shifted: torch.Tensor, i: int) -> torch.Tensor:
-        # The FFT filtering and inverse FFT are a fixed preprocessing step:
-        # no gradients flow through them.  Gradients start at the patch
-        # embedding below.
+    def _band_image(self, spectrum_shifted: torch.Tensor,
+                    band: int) -> torch.Tensor:
+        """One band-pass image: band mask -> ifftshift -> iFFT (no gradient)."""
         with torch.no_grad():
-            filtered_shifted = spectrum_shifted * self.band_masks_shifted[i]
+            filtered_shifted = spectrum_shifted * self.band_masks_shifted[band]
             filtered = torch.fft.ifftshift(filtered_shifted, dim=(-2, -1))
-            z = torch.fft.ifft2(filtered, dim=(-2, -1),
-                                norm=self.fft_norm).real
+            return torch.fft.ifft2(filtered, dim=(-2, -1),
+                                   norm=self.fft_norm).real
 
-        conv = self.patch_convs[0] if self.patch_shared else self.patch_convs[i]
-        pos = self.pos_embeds[0] if self.pos_embed_shared else self.pos_embeds[i]
+    def _embed_patch(self, z: torch.Tensor, slot: int) -> torch.Tensor:
+        """Patch-embed one band image with expert ``slot``'s conv + pos-embed."""
+        conv = self.patch_convs[0] if self.patch_shared else self.patch_convs[slot]
+        pos = self.pos_embeds[0] if self.pos_embed_shared else self.pos_embeds[slot]
         p = conv(z).permute(0, 2, 3, 1) + pos              # (B, grid, grid, C)
         e = p.flatten(1, 2)                                # (B, tokens, C)
         return e.view(e.shape[0], self.grid, self.grid, self.out_channels)
+
+    def _embeddings(self, spectrum_shifted: torch.Tensor):
+        """Per-expert tokens.
+
+        With ``shuffle_bands`` (training only) every sample in the batch gets
+        its own random band -> expert permutation: sample ``b``'s band
+        ``perm[b, i]`` feeds expert slot ``i``.  ``torch.randperm`` draws from
+        the global generator seeded once by ``set_seed``, so each forward call
+        gets a fresh permutation while the whole run stays reproducible.
+        """
+        n = self.num_experts
+        if not (self.shuffle_bands and self.training):
+            return [self._embed_patch(self._band_image(spectrum_shifted, i), i)
+                    for i in range(n)]
+
+        z = torch.stack([self._band_image(spectrum_shifted, b)
+                         for b in range(n)], dim=0)          # (N, B, 3, H, W)
+        batch = z.shape[1]
+        perm = torch.stack([torch.randperm(n) for _ in range(batch)],
+                           dim=0)                            # (B, N)
+        gather = perm.t().reshape(n, batch, 1, 1, 1).to(z.device).expand_as(z)
+        z_in = torch.gather(z, 0, gather)                    # (N, B, 3, H, W)
+        return [self._embed_patch(z_in[i], i) for i in range(n)]
 
     def forward(self, image: torch.Tensor):
         # One shifted FFT shared by all bands.  This is fixed preprocessing,
@@ -430,8 +460,7 @@ class MBPFMoE(nn.Module):
             spectrum = torch.fft.fft2(image, dim=(-2, -1),
                                       norm=self.fft_norm)
             spectrum = torch.fft.fftshift(spectrum, dim=(-2, -1))
-        embeddings = [self._embedding(spectrum, i)
-                      for i in range(self.num_experts)]
+        embeddings = self._embeddings(spectrum)
 
         if not self.use_moe:
             return embeddings[0], {}
@@ -1126,7 +1155,7 @@ def _build_sam(image_size, num_classes, checkpoint=None,
                moe_patch_size=16, moe_patch_out_channels=768,
                moe_patch_shared=False, moe_pos_embed_shared=False,
                moe_expert_hidden=1024, moe_noise_train_only=True,
-               moe_cv_eps=1e-10):
+               moe_cv_eps=1e-10, moe_shuffle_bands=False):
     # Fixed SAM ViT-B configuration.
     encoder_embed_dim = 768
     encoder_depth = 12
@@ -1146,6 +1175,7 @@ def _build_sam(image_size, num_classes, checkpoint=None,
         patch_shared=moe_patch_shared, pos_embed_shared=moe_pos_embed_shared,
         expert_hidden=moe_expert_hidden, noise_train_only=moe_noise_train_only,
         cv_eps=moe_cv_eps, use_moe=use_moe,
+        shuffle_bands=moe_shuffle_bands,
     )
 
     sam = Sam(
@@ -1197,7 +1227,7 @@ def build_sam_novel2(checkpoint=None, image_size=256,
                      moe_patch_size=16, moe_patch_out_channels=768,
                      moe_patch_shared=False, moe_pos_embed_shared=False,
                      moe_expert_hidden=1024, moe_noise_train_only=True,
-                     moe_cv_eps=1e-10):
+                     moe_cv_eps=1e-10, moe_shuffle_bands=False):
     """Build the fixed SAM ViT-B + LoRA (rank 8) model with optional MBPFMoE and FA."""
     sam, _ = _build_sam(
         image_size=image_size, num_classes=num_classes,
@@ -1213,5 +1243,6 @@ def build_sam_novel2(checkpoint=None, image_size=256,
         moe_expert_hidden=moe_expert_hidden,
         moe_noise_train_only=moe_noise_train_only,
         moe_cv_eps=moe_cv_eps,
+        moe_shuffle_bands=moe_shuffle_bands,
     )
     return LoRA_Sam(sam, r=rank)

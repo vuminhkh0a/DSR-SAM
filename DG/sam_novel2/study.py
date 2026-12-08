@@ -5,6 +5,10 @@ One source -> train on source train split -> validate on source val split
 
 One log + one results JSON are written per seed.  One weight file per seed is
 kept and overwritten after every case/source.
+
+``SHUFFLE_BANDS=1`` turns on the band shuffle (``moe_shuffle_bands=True``) and
+prefixes every output name with ``shuffleTrue`` (weights, result rows and the
+results/log/best files), so a shuffle study never mixes with a plain one.
 """
 import glob
 import os
@@ -21,6 +25,11 @@ from DG.sam_novel2.data import (
 from DG.sam_novel2.model import build_sam_novel2
 from DG.sam_novel2.train import train_sam_novel2
 from DG.sam_novel2.test import test_sam_novel2_on_target
+
+# Band-shuffle study switch.  Read once at import; the orchestrator passes the
+# same value to every child process.
+SHUFFLE_BANDS = os.environ.get('SHUFFLE_BANDS', '0') == '1'
+NAME_PREFIX = 'shuffleTrue_' if SHUFFLE_BANDS else ''
 
 
 def get_base_config(seed, weight_dir):
@@ -62,15 +71,22 @@ def get_base_config(seed, weight_dir):
         'moe_expert_hidden': 1024,
         'moe_noise_train_only': True,
         'moe_cv_eps': 1e-10,
+        'moe_shuffle_bands': SHUFFLE_BANDS,
 
+        'name_prefix': NAME_PREFIX,
         'model_dir': weight_dir,
     }
 
 
-def _remove_previous_weights(weight_dir, seed, keep=None):
-    """Delete a seed's checkpoints, optionally sparing one file."""
+def _remove_previous_weights(weight_dir, seed, keep=None, name_prefix=''):
+    """Delete a seed's checkpoints, optionally sparing one file.
+
+    ``name_prefix`` scopes the glob so a ``shuffleTrue_`` study never deletes
+    the plain study's checkpoints of the same seed.
+    """
     keep_abs = os.path.abspath(keep) if keep else None
-    pattern = os.path.join(weight_dir, f'sam_novel2_seed{seed}_*.pth')
+    pattern = os.path.join(
+        weight_dir, f'{name_prefix}sam_novel2_seed{seed}_*.pth')
     for path in glob.glob(pattern):
         if keep_abs is not None and os.path.abspath(path) == keep_abs:
             continue
@@ -125,9 +141,11 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
     cfg.update(case)
     seed = cfg['seed']
     tag = cfg['tag']
+    name_prefix = cfg.get('name_prefix', '')
     set_seed(seed)
     cfg['model_dir'] = base_cfg['model_dir']
-    cfg['prefix'] = f'sam_novel2_seed{seed}_s_{source}_t_all_{tag}'
+    cfg['prefix'] = (f'{name_prefix}sam_novel2_seed{seed}_s_{source}'
+                     f'_t_all_{tag}')
     best_path = os.path.join(cfg['model_dir'], f'{cfg["prefix"]}_best.pth')
 
     print(f'\n{"=" * 70}')
@@ -135,7 +153,8 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
     print(f'  fft_branch={cfg["use_fft_branch"]} fa={cfg["use_fa"]} '
           f'moe={cfg["use_moe"]} fusion={cfg["fusion_mode"]}')
     print(f'  filter={cfg["moe_filter_type"]}/{cfg["moe_filter_mode"]} '
-          f'bands={cfg["moe_num_experts"]}')
+          f'bands={cfg["moe_num_experts"]} '
+          f'shuffle_bands={cfg["moe_shuffle_bands"]}')
     print(f'  lmd_imp={cfg.get("lmd_imp", 0.0)} '
           f'lmd_load={cfg.get("lmd_load", 0.0)}')
     print(f'  Source: {source} | Targets: {", ".join(targets)}')
@@ -167,6 +186,7 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
             moe_expert_hidden=cfg['moe_expert_hidden'],
             moe_noise_train_only=cfg['moe_noise_train_only'],
             moe_cv_eps=cfg['moe_cv_eps'],
+            moe_shuffle_bands=cfg['moe_shuffle_bands'],
         ).to(device)
 
         params = sum(p.numel() for p in model.parameters())
@@ -194,7 +214,7 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
         load_trainable(model, best_path, device)
 
         for target in targets:
-            result_name = (f'sam_novel2_seed{seed}_s_{source}'
+            result_name = (f'{name_prefix}sam_novel2_seed{seed}_s_{source}'
                            f'_t_{target}_{tag}')
             metrics = test_sam_novel2_on_target(
                 model, target, device,
@@ -212,7 +232,8 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
             sys.stdout.flush()
 
         # This case is trained and tested; only now drop the older weight.
-        _remove_previous_weights(cfg['model_dir'], seed, keep=best_path)
+        _remove_previous_weights(cfg['model_dir'], seed, keep=best_path,
+                                 name_prefix=name_prefix)
 
 
 def run_study(study, cases, seed, results_file, weight_dir):
@@ -243,6 +264,7 @@ def run_study(study, cases, seed, results_file, weight_dir):
     print(f'# seed      : {seed}')
     print(f'# epochs    : {cfg["n_epochs"]}')
     print(f'# patience  : {cfg["patience"]}')
+    print(f'# shuffle   : {cfg["moe_shuffle_bands"]}')
     print(f'# results   : {results_file}')
     print(f'# weight dir: {weight_dir} (one file per seed, overwritten)')
     print(f'{"#" * 70}')

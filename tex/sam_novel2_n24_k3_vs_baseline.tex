@@ -1,0 +1,138 @@
+% ------------------------------------------------------------------
+% GENERATED FILE - do not edit by hand.
+% Regenerate with: python3 tools/make_sam_novel2_best_vs_baseline.py
+% Seeds: 100
+% Winners: breast=n24_k3; ovarian=n40_k2
+% Source data: logs_results/results_sam_novel2_hyper_seed*.json
+% ------------------------------------------------------------------
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{BUS\_UC}.}
+\label{tab:sam_novel2_best_bus_uc}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{BUS\_UC} & Baseline (SAM+LoRA) & 94.67 & 90.01 & \textbf{94.74} & 94.79 & \textbf{6.53} \\
+ & Ours ($N=24$, $k=3$) & \textbf{94.71} & \textbf{90.07} & 93.96 & \textbf{95.63} & 6.69 \\
+\addlinespace[3pt]
+\texttt{BUSBRA} & Baseline (SAM+LoRA) & 88.61 & 81.57 & \textbf{91.39} & 88.55 & 9.37 \\
+ & Ours ($N=24$, $k=3$) & \textbf{90.97} & \textbf{84.13} & 90.24 & \textbf{92.70} & \textbf{7.59} \\
+\addlinespace[3pt]
+\texttt{BUSI\_WHU} & Baseline (SAM+LoRA) & 88.57 & 81.39 & \textbf{93.58} & 86.59 & 9.55 \\
+ & Ours ($N=24$, $k=3$) & \textbf{91.12} & \textbf{84.06} & 91.65 & \textbf{91.26} & \textbf{8.53} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{BUSBRA}.}
+\label{tab:sam_novel2_best_busbra}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{BUSBRA} & Baseline (SAM+LoRA) & \textbf{94.07} & \textbf{88.93} & 94.03 & \textbf{94.40} & \textbf{5.54} \\
+ & Ours ($N=24$, $k=3$) & 94.04 & 88.88 & \textbf{95.13} & 93.22 & \textbf{5.54} \\
+\addlinespace[3pt]
+\texttt{BUS\_UC} & Baseline (SAM+LoRA) & \textbf{93.89} & \textbf{88.66} & 94.00 & \textbf{94.02} & \textbf{7.89} \\
+ & Ours ($N=24$, $k=3$) & 93.82 & 88.51 & \textbf{94.72} & 93.14 & 8.14 \\
+\addlinespace[3pt]
+\texttt{BUSI\_WHU} & Baseline (SAM+LoRA) & 90.97 & 84.25 & 93.86 & \textbf{89.22} & 8.49 \\
+ & Ours ($N=24$, $k=3$) & \textbf{91.35} & \textbf{84.47} & \textbf{95.07} & 88.43 & \textbf{7.79} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{BUSI\_WHU}.}
+\label{tab:sam_novel2_best_busi_whu}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{BUSI\_WHU} & Baseline (SAM+LoRA) & 91.83 & 85.31 & 91.62 & \textbf{92.80} & 8.32 \\
+ & Ours ($N=24$, $k=3$) & \textbf{92.27} & \textbf{85.90} & \textbf{93.17} & 91.83 & \textbf{6.42} \\
+\addlinespace[3pt]
+\texttt{BUS\_UC} & Baseline (SAM+LoRA) & \textbf{93.65} & \textbf{88.21} & 92.27 & \textbf{95.33} & 10.83 \\
+ & Ours ($N=24$, $k=3$) & 93.64 & 88.18 & \textbf{92.30} & 95.28 & \textbf{8.09} \\
+\addlinespace[3pt]
+\texttt{BUSBRA} & Baseline (SAM+LoRA) & 91.42 & 84.66 & 89.24 & \textbf{94.66} & 8.60 \\
+ & Ours ($N=24$, $k=3$) & \textbf{92.25} & \textbf{85.90} & \textbf{91.15} & 93.99 & \textbf{7.78} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{OTU}.}
+\label{tab:sam_novel2_best_otu}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{OTU} & Baseline (SAM+LoRA) & \textbf{92.78} & \textbf{87.13} & \textbf{93.01} & 93.20 & \textbf{8.72} \\
+ & Ours ($N=40$, $k=2$) & 92.55 & 87.01 & 92.31 & \textbf{93.76} & 9.61 \\
+\addlinespace[3pt]
+\texttt{OVATUS} & Baseline (SAM+LoRA) & 94.31 & 89.38 & 96.45 & 92.48 & 12.02 \\
+ & Ours ($N=40$, $k=2$) & \textbf{94.78} & \textbf{90.19} & \textbf{96.50} & \textbf{93.31} & \textbf{10.82} \\
+\addlinespace[3pt]
+\texttt{USOVA} & Baseline (SAM+LoRA) & 83.59 & 73.20 & \textbf{87.37} & 81.42 & 30.45 \\
+ & Ours ($N=40$, $k=2$) & \textbf{84.64} & \textbf{75.04} & 86.09 & \textbf{85.45} & \textbf{28.96} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{OVATUS}.}
+\label{tab:sam_novel2_best_ovatus}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{OVATUS} & Baseline (SAM+LoRA) & 96.37 & 93.07 & \textbf{96.30} & 96.55 & \textbf{6.67} \\
+ & Ours ($N=40$, $k=2$) & \textbf{96.40} & \textbf{93.11} & 95.98 & \textbf{96.91} & 6.81 \\
+\addlinespace[3pt]
+\texttt{OTU} & Baseline (SAM+LoRA) & \textbf{90.49} & \textbf{83.69} & \textbf{90.04} & \textbf{91.83} & \textbf{12.57} \\
+ & Ours ($N=40$, $k=2$) & 89.18 & 81.97 & 89.25 & 90.36 & 14.61 \\
+\addlinespace[3pt]
+\texttt{USOVA} & Baseline (SAM+LoRA) & \textbf{82.45} & \textbf{71.84} & \textbf{86.11} & \textbf{80.19} & 37.87 \\
+ & Ours ($N=40$, $k=2$) & 81.98 & 71.13 & 85.13 & 79.96 & \textbf{34.87} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{USOVA}.}
+\label{tab:sam_novel2_best_usova}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{USOVA} & Baseline (SAM+LoRA) & 87.64 & 79.27 & 83.74 & 93.33 & 26.09 \\
+ & Ours ($N=40$, $k=2$) & \textbf{89.03} & \textbf{80.94} & \textbf{84.66} & \textbf{94.27} & \textbf{23.18} \\
+\addlinespace[3pt]
+\texttt{OTU} & Baseline (SAM+LoRA) & 82.32 & 71.07 & \textbf{83.46} & 82.80 & 19.39 \\
+ & Ours ($N=40$, $k=2$) & \textbf{84.72} & \textbf{74.37} & 83.18 & \textbf{87.81} & \textbf{17.38} \\
+\addlinespace[3pt]
+\texttt{OVATUS} & Baseline (SAM+LoRA) & 84.93 & 74.64 & 91.04 & 80.79 & 25.82 \\
+ & Ours ($N=40$, $k=2$) & \textbf{90.23} & \textbf{82.37} & \textbf{91.05} & \textbf{89.88} & \textbf{16.27} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

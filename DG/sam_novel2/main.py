@@ -60,7 +60,8 @@ def run_single_source(combo, source, targets, cfg, runner):
     print(f'Fusion: {RUN_TAG} | filter={cfg["moe_filter_type"]}/'
           f'{cfg["moe_filter_mode"]}')
     print(f'MoE: N={cfg["moe_num_experts"]} K={cfg["moe_top_k"]} '
-          f'lmd_load={cfg["lmd_load"]} lmd_imp={cfg["lmd_imp"]}')
+          f'lmd_load={cfg["lmd_load"]} lmd_imp={cfg["lmd_imp"]} '
+          f'shuffle_bands={cfg["moe_shuffle_bands"]}')
     print(f'Source: {source}')
     print(f'Targets (in-domain first): {", ".join(targets)}')
     print(f'{"=" * 70}')
@@ -89,6 +90,7 @@ def run_single_source(combo, source, targets, cfg, runner):
             moe_expert_hidden=cfg['moe_expert_hidden'],
             moe_noise_train_only=cfg['moe_noise_train_only'],
             moe_cv_eps=cfg['moe_cv_eps'],
+            moe_shuffle_bands=cfg['moe_shuffle_bands'],
         ).to(device)
 
         params = sum(p.numel() for p in model.parameters())
@@ -180,6 +182,9 @@ CONFIG = {
     'moe_expert_hidden': 1024,
     'moe_noise_train_only': True,
     'moe_cv_eps': 1e-10,
+    # Band shuffle: per-sample band -> expert permutation during training.
+    # Off here by design; only the study path (SHUFFLE_BANDS=1) turns it on.
+    'moe_shuffle_bands': False,
 
     'model_dir': WEIGHT_DIR,
 }

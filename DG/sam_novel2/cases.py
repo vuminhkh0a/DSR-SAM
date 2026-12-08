@@ -14,6 +14,13 @@ The auxiliary MoE losses (``L_imp`` / ``L_load``) are kept in the model and
 training code but are disabled in every study case (both weights are 0).
 
 That is 1 + 5 x 5 = 26 cases.
+
+Band-shuffle variant (prefix ``shuffleTrue_``)
+---------------------------------------------
+``build_hyper_cases(shuffle_bands=True)`` (``SHUFFLE_HYPER_CASES``) is the same
+26-case grid with ``moe_shuffle_bands=True``: every training forward permutes,
+independently per sample, which band-pass image feeds which expert slot.  The
+SAM + LoRA baseline row is kept unchanged (it has no MBPFMoE).
 """
 from itertools import product
 
@@ -41,7 +48,7 @@ def hyper_tag(experts, top_k):
     return f'hyper_n{experts}_k{top_k}'
 
 
-def build_hyper_cases():
+def build_hyper_cases(shuffle_bands: bool = False):
     cases = [{
         'tag': HYPER_BASELINE_TAG,
         'use_fft_branch': False,
@@ -50,6 +57,7 @@ def build_hyper_cases():
         'fusion_mode': 'all',
         'lmd_imp': 0.0,
         'lmd_load': 0.0,
+        'moe_shuffle_bands': shuffle_bands,
     }]
     for experts, top_k in product(EXPERT_COUNTS, TOP_KS):
         cases.append({
@@ -64,8 +72,10 @@ def build_hyper_cases():
             'moe_filter_mode': FILTER_MODE,
             'lmd_imp': LMD_IMP,
             'lmd_load': LMD_LOAD,
+            'moe_shuffle_bands': shuffle_bands,
         })
     return cases
 
 
 HYPER_CASES = build_hyper_cases()
+SHUFFLE_HYPER_CASES = build_hyper_cases(True)
