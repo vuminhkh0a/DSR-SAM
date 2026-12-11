@@ -422,9 +422,6 @@ def _run_sam_novel2(module, datasets):
     # SOTA default for the proposed model (mirrors DG/sam_novel2/main.py).
     base_cfg['moe_num_experts'] = 24
     base_cfg['moe_top_k'] = 3
-    # Only the supervised loss is used: MoE auxiliary losses are always off.
-    base_cfg['lmd_load'] = 0.0
-    base_cfg['lmd_imp'] = 0.0
     base_cfg['prompt_method'] = PROMPT_METHOD
     base_cfg['prompt_yolo_size'] = PROMPT_YOLO_SIZE
     base_cfg['n_epochs'] = int(os.environ.get('SOTA_EPOCHS', 100))

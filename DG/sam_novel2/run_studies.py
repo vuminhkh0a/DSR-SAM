@@ -1,28 +1,24 @@
-"""Run the SAM-novel2 hyperparameter grid and pick the best configuration.
+"""Run a SAM-novel2 study and pick the best configuration.
 
-Phase 1 (hyper, prefix ``hyper_``)
-    Spawn one process per seed.  Each process runs the 26-case grid on both
-    combos and all three sources, writing only its own log/results file and
-    overwriting one weight file per seed.
+Studies (``SAM_NOVEL2_STUDY``):
+    ``hyper`` (default)  26-case grid (baseline + N x K, no amplitude mixing)
+                         -> ``results_sam_novel2_hyper_seed<seed>.json``
+    ``ablation``         3 cases: baseline / ``hyper_n24_k3_nomix`` /
+                         ``hyper_n24_k3_mix``
+                         -> ``results_sam_novel2_ablation_seed<seed>.json``
+
+Phase 1 (run)
+    Spawn one process per seed on the configured device(s).  Each process runs
+    its cases on both combos and all three sources, writing only its own
+    log/results file and overwriting one weight file per seed.
 
 Phase 2 (select best)
-    Aggregate OOD test Dice across the 3 seeds and write the winning config
-    to ``logs_results/sam_novel2_hyper_best.json``.
-
-Band-shuffle variant
-    ``SHUFFLE_BANDS=1`` runs the same 26 cases with ``moe_shuffle_bands=True``
-    and tags every output with ``shuffleTrue``::
-
-        results_sam_novel2_hyper_shuffleTrue_seed<seed>.json
-        log_sam_novel2_hyper_shuffleTrue_seed<seed>.txt
-        sam_novel2_hyper_shuffleTrue_best.json
-
-    Nothing else changes: still one process, log, results file and (overwritten)
-    weight file per seed.
+    Aggregate OOD test Dice across the seeds and write the winning config to
+    ``logs_results/sam_novel2_<study>_best.json``.
 
 Run directly from y_DG/:
     python3 -u -m DG.sam_novel2.run_studies
-    SHUFFLE_BANDS=1 python3 -u -m DG.sam_novel2.run_studies
+    SAM_NOVEL2_STUDY=ablation python3 -u -m DG.sam_novel2.run_studies
 """
 import json
 import os
@@ -32,7 +28,7 @@ import subprocess
 import sys
 
 from DG.sam_novel2.cases import (
-    HYPER_BASELINE_TAG, HYPER_CASES, SHUFFLE_HYPER_CASES, REFERENCE_BEST)
+    ABLATION_CASES, HYPER_BASELINE_TAG, HYPER_CASES, REFERENCE_BEST)
 from DG.sam_novel2.data import DATASET_COMBOS
 
 SEEDS = tuple(
@@ -46,15 +42,18 @@ if len(set(SEEDS)) != len(SEEDS):
 OUT_DIR = os.environ.get('SAM_NOVEL2_OUT_DIR', 'logs_results')
 WEIGHT_DIR = os.environ.get(
     'SAM_NOVEL2_WEIGHT_DIR', os.path.join('weights', 'sam_novel2'))
-# Band-shuffle study: same 26 cases, every output name tagged ``shuffleTrue``.
-SHUFFLE_BANDS = os.environ.get('SHUFFLE_BANDS', '0') == '1'
-_TAG = 'shuffleTrue_' if SHUFFLE_BANDS else ''
-CASES = SHUFFLE_HYPER_CASES if SHUFFLE_BANDS else HYPER_CASES
+# Study selector: 'hyper' (26-case grid, no mixing) or 'ablation'
+# (baseline / MBPF-MoE no-mix / MBPF-MoE mix, N=24 K=3).
+STUDY = os.environ.get('SAM_NOVEL2_STUDY', 'hyper')
+if STUDY not in ('hyper', 'ablation'):
+    raise SystemExit(f"SAM_NOVEL2_STUDY must be 'hyper' or 'ablation', "
+                     f'got {STUDY!r}')
+CASES = ABLATION_CASES if STUDY == 'ablation' else HYPER_CASES
 HYPER_RESULTS = os.path.join(
-    OUT_DIR, f'results_sam_novel2_hyper_{_TAG}seed{{seed}}.json')
+    OUT_DIR, f'results_sam_novel2_{STUDY}_seed{{seed}}.json')
 HYPER_LOG = os.path.join(
-    OUT_DIR, f'log_sam_novel2_hyper_{_TAG}seed{{seed}}.txt')
-BEST_FILE = os.path.join(OUT_DIR, f'sam_novel2_hyper_{_TAG}best.json')
+    OUT_DIR, f'log_sam_novel2_{STUDY}_seed{{seed}}.txt')
+BEST_FILE = os.path.join(OUT_DIR, f'sam_novel2_{STUDY}_best.json')
 
 # One seed per device.  When SAM_NOVEL2_DEVICES is unset, (None,) means "use
 # the .env CUDA_DEVICE" and the seeds run sequentially, so three processes
@@ -79,7 +78,6 @@ def _env(seed, results_file, extra=None, device=None):
     env.setdefault('PROMPT_METHOD', 'gt')
     env['SAM_NOVEL2_RESULTS_FILE'] = results_file
     env['SAM_NOVEL2_WEIGHT_DIR'] = WEIGHT_DIR
-    env['SHUFFLE_BANDS'] = '1' if SHUFFLE_BANDS else '0'
     if device:
         env['CUDA_DEVICE'] = device
     if extra:
@@ -123,8 +121,7 @@ def _load_results(path):
 
 def _parse_result(name):
     """Return ``(source, target, tag)`` from a result row name."""
-    match = re.match(r'^(?:shuffleTrue_)?sam_novel2_seed\d+_s_(.+?)_t_(.+)$',
-                     name)
+    match = re.match(r'^sam_novel2_seed\d+_s_(.+?)_t_(.+)$', name)
     if not match:
         return None
     source, rest = match.group(1), match.group(2)
@@ -153,9 +150,8 @@ def _seed_means(per_seed):
 def select_best(seeds):
     """Pick the best case by mean OOD test Dice, baseline included.
 
-    Only tags from the current case grid (``HYPER_CASES``, or
-    ``SHUFFLE_HYPER_CASES`` when ``SHUFFLE_BANDS=1``; same tags either way) are
-    considered, and only tags with the full row count can win, so stale tags
+    Only tags from the current case grid (``HYPER_CASES``) are considered,
+    and only tags with the full row count can win, so stale tags
     from older grids and partially finished runs are ignored.
     """
     by_tag = {case['tag']: case for case in CASES}
@@ -335,10 +331,11 @@ def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     os.makedirs(WEIGHT_DIR, exist_ok=True)
 
-    print(f'# SAM-novel2 studies | seeds={SEEDS}')
-    print(f'# Hyper grid: {len(CASES)} cases per seed '
+    print(f'# SAM-novel2 study: {STUDY} | seeds={SEEDS}')
+    print(f'# Cases: {len(CASES)} per seed '
           f'(1 baseline + {len(CASES) - 1} modules-on)')
-    print(f'# Shuffle bands: {SHUFFLE_BANDS}')
+    print(f'# Band amplitude mixing: per case '
+          f'(ablation: *_nomix / *_mix)')
     sys.stdout.flush()
 
     _preflight_devices(DEVICES)
@@ -346,8 +343,9 @@ def main():
     select_best(SEEDS)
 
     print('# All SAM-novel2 studies complete.')
-    print(f'# Hyper logs   : {HYPER_LOG.format(seed="<seed>")}')
-    print(f'# Hyper results: {HYPER_RESULTS.format(seed="<seed>")}')
+    print(f'# Study        : {STUDY}')
+    print(f'# Study logs   : {HYPER_LOG.format(seed="<seed>")}')
+    print(f'# Study results: {HYPER_RESULTS.format(seed="<seed>")}')
     print(f'# Best config  : {BEST_FILE}')
     sys.stdout.flush()
 

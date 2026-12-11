@@ -20,11 +20,6 @@ New modules (all optional via config):
   * FA: 12 frequency adapters (LayerNorm -> 768/r -> GELU -> 768, no
     residual).  ``a_0 = FA_0(f_moe)``, ``a_i = FA_i(a_{i-1})``, and the
     output of ViT block i is augmented with ``a_i``.
-
-Auxiliary losses follow Shazeer et al., 2017 (arXiv:1701.06538):
-``L_load = CV(Load)^2`` and ``L_imp = CV(Importance)^2`` with the smooth
-Gaussian-CDF load estimator.  The total training loss is
-``L_sup + lmd_load * L_load + lmd_imp * L_imp``.
 """
 import math
 from functools import partial
@@ -45,6 +40,9 @@ _GLOBAL_ATTN_INDEXES = (2, 5, 8, 11)
 _FFT_NORM = 'ortho'
 _BUTTERWORTH_ORDER = 4
 _GAUSSIAN_SIGMA = 1.0
+# Number of bands processed per batched iFFT in the amplitude-mix path.
+# 4 keeps the batched iFFT bit-identical to the previous per-band loop.
+_MIX_BAND_CHUNK = 4
 
 
 # ============================================================
@@ -299,14 +297,6 @@ class FrequencyAdapter(nn.Module):
         return self.fc2(self.act(self.fc1(self.norm(x))))
 
 
-def _cv_squared(x: torch.Tensor, eps: float = 1e-10) -> torch.Tensor:
-    """Squared coefficient of variation, as in Shazeer et al. (2017)."""
-    if x.numel() <= 1:
-        return x.new_zeros(())
-    x = x.float()
-    return x.var(unbiased=False) / (x.mean() ** 2 + eps)
-
-
 class MBPFMoE(nn.Module):
     """Multi-band-pass filter mixture-of-experts.
 
@@ -326,9 +316,11 @@ class MBPFMoE(nn.Module):
         g       = softmax(h_T)
         f_moe   = sum_{i in T} g_i * E_i(e_i)
 
-    ``shuffle_bands=True`` (training only) permutes, independently per sample
-    in the batch, which band-pass image feeds which expert slot; everything
-    else is unchanged.  Outside training the identity order is used.
+    ``mix_amplitude`` (training only, needs a partner image) mixes the
+    amplitude of band ``i`` with the amplitude of the *same* band of a partner
+    image, ``A_i' = (1 - lam) * A_i + lam * A_i_partner``, while the phase of
+    the input image is kept.  Band ``i`` still feeds expert slot ``i``.  With
+    ``mix_amplitude=False`` the block is the plain band -> slot mapping.
     """
 
     def __init__(self, image_size: int = 256, in_chans: int = 3,
@@ -338,9 +330,8 @@ class MBPFMoE(nn.Module):
                  patch_shared: bool = False, pos_embed_shared: bool = False,
                  expert_hidden: int = 1024,
                  expert_activation: Type[nn.Module] = nn.GELU,
-                 noise_train_only: bool = True, cv_eps: float = 1e-10,
-                 use_moe: bool = True,
-                 shuffle_bands: bool = False) -> None:
+                 noise_train_only: bool = True,
+                 use_moe: bool = True, mix_amplitude: bool = True) -> None:
         super().__init__()
         if num_experts < 1:
             raise ValueError(f'num_experts must be >= 1, got {num_experts}')
@@ -356,9 +347,8 @@ class MBPFMoE(nn.Module):
         self.patch_shared = bool(patch_shared)
         self.pos_embed_shared = bool(pos_embed_shared)
         self.noise_train_only = bool(noise_train_only)
-        self.cv_eps = float(cv_eps)
         self.use_moe = bool(use_moe)
-        self.shuffle_bands = bool(shuffle_bands)
+        self.mix_amplitude = bool(mix_amplitude)
 
         masks = build_band_masks(
             self.num_experts, self.image_size, filter_type, filter_mode,
@@ -430,37 +420,61 @@ class MBPFMoE(nn.Module):
         e = p.flatten(1, 2)                                # (B, tokens, C)
         return e.view(e.shape[0], self.grid, self.grid, self.out_channels)
 
-    def _embeddings(self, spectrum_shifted: torch.Tensor):
-        """Per-expert tokens.
+    def _embeddings(self, spectrum_shifted: torch.Tensor,
+                    spectrum_partner: torch.Tensor = None):
+        """Per-expert tokens: band ``i`` feeds expert slot ``i``.
 
-        With ``shuffle_bands`` (training only) every sample in the batch gets
-        its own random band -> expert permutation: sample ``b``'s band
-        ``perm[b, i]`` feeds expert slot ``i``.  ``torch.randperm`` draws from
-        the global generator seeded once by ``set_seed``, so each forward call
-        gets a fresh permutation while the whole run stays reproducible.
+        With ``mix_amplitude`` (training only, partner spectrum required) the
+        band amplitude is mixed with the partner amplitude of the same band
+        while the phase of the input image is kept.  The support stays inside
+        band ``i``, so slot ``i`` still receives band ``i`` only.
         """
-        n = self.num_experts
-        if not (self.shuffle_bands and self.training):
+        if not (self.mix_amplitude and self.training
+                and spectrum_partner is not None):
             return [self._embed_patch(self._band_image(spectrum_shifted, i), i)
-                    for i in range(n)]
+                    for i in range(self.num_experts)]
 
-        z = torch.stack([self._band_image(spectrum_shifted, b)
-                         for b in range(n)], dim=0)          # (N, B, 3, H, W)
-        batch = z.shape[1]
-        perm = torch.stack([torch.randperm(n) for _ in range(batch)],
-                           dim=0)                            # (B, N)
-        gather = perm.t().reshape(n, batch, 1, 1, 1).to(z.device).expand_as(z)
-        z_in = torch.gather(z, 0, gather)                    # (N, B, 3, H, W)
-        return [self._embed_patch(z_in[i], i) for i in range(n)]
+        amp = spectrum_shifted.abs()
+        amp_partner = spectrum_partner.abs()
+        phase = spectrum_shifted / (amp + 1e-8)      # unit phase, 0 where |S|=0
+        batch = spectrum_shifted.shape[0]
+        num_bands = self.num_experts
+        lam = torch.rand(batch, num_bands, 1, 1, 1,
+                         device=spectrum_shifted.device,
+                         dtype=spectrum_shifted.real.dtype)     # (B, N, 1, 1, 1)
+        masks = self.band_masks_shifted                            # (N, 1, H, W)
 
-    def forward(self, image: torch.Tensor):
+        # Vectorised over bands in chunks (same numbers as the per-band loop,
+        # fewer iFFT calls, bounded temporary memory).
+        chunk = max(1, min(_MIX_BAND_CHUNK, num_bands))
+        mixed = []
+        for start in range(0, num_bands, chunk):
+            mk = masks[start:start + chunk]                        # (k,1,H,W)
+            w = lam[:, start:start + chunk]                        # (B,k,1,1,1)
+            a_i = amp.unsqueeze(1) * mk                            # (B,k,C,H,W)
+            a_partner = amp_partner.unsqueeze(1) * mk
+            spec = ((1.0 - w) * a_i + w * a_partner) * phase.unsqueeze(1)
+            mixed.append(
+                torch.fft.ifft2(torch.fft.ifftshift(spec, dim=(-2, -1)),
+                                dim=(-2, -1), norm=self.fft_norm).real)
+        z_all = torch.cat(mixed, dim=1)                            # (B,N,C,H,W)
+        return [self._embed_patch(z_all[:, i], i) for i in range(num_bands)]
+
+    def forward(self, image: torch.Tensor,
+                partner: torch.Tensor = None):
         # One shifted FFT shared by all bands.  This is fixed preprocessing,
         # so it is excluded from autograd.
         with torch.no_grad():
             spectrum = torch.fft.fft2(image, dim=(-2, -1),
                                       norm=self.fft_norm)
             spectrum = torch.fft.fftshift(spectrum, dim=(-2, -1))
-        embeddings = self._embeddings(spectrum)
+            spectrum_partner = None
+            if partner is not None:
+                spectrum_partner = torch.fft.fft2(partner, dim=(-2, -1),
+                                                  norm=self.fft_norm)
+                spectrum_partner = torch.fft.fftshift(spectrum_partner,
+                                                      dim=(-2, -1))
+        embeddings = self._embeddings(spectrum, spectrum_partner)
 
         if not self.use_moe:
             return embeddings[0], {}
@@ -489,39 +503,7 @@ class MBPFMoE(nn.Module):
             -1, -1, -1, -1, self.out_channels)
         selected = torch.gather(expert_out, 3, gather_idx)
         f_moe = (gates.unsqueeze(-1) * selected).sum(dim=3)
-
-        # ---- auxiliary losses (Shazeer et al., 2017) ---------------------
-        gates_full = torch.zeros_like(logits).scatter(-1, top_indices, gates)
-        importance = gates_full.sum(dim=(0, 1, 2))
-
-        m = min(k + 1, self.num_experts)
-        if m > k:
-            top_values_k1, _ = torch.topk(noisy_logits, m, dim=-1)
-            in_topk = torch.zeros_like(logits, dtype=torch.bool).scatter(
-                -1, top_indices, True)
-            threshold = torch.where(
-                in_topk,
-                top_values_k1[..., k].unsqueeze(-1),
-                top_values_k1[..., k - 1].unsqueeze(-1),
-            )
-            prob = 0.5 * (1.0 + torch.erf(
-                (logits - threshold) / (sigma * math.sqrt(2.0))))
-            load = prob.sum(dim=(0, 1, 2))
-        else:
-            # Every expert is selected: the load is deterministic.
-            n_tokens = logits.shape[0] * logits.shape[1] * logits.shape[2]
-            load = torch.full((self.num_experts,), float(n_tokens),
-                              device=logits.device, dtype=logits.dtype)
-
-        # Normalise by the expert count so L_load/L_imp are bounded in
-        # [0, 1] and a fixed lmd means the same strength for every N.
-        n = float(self.num_experts)
-        return f_moe, {
-            'load_loss': _cv_squared(load, self.cv_eps) / n,
-            'importance_loss': _cv_squared(importance, self.cv_eps) / n,
-            'load': load.detach(),
-            'importance': importance.detach(),
-        }
+        return f_moe, {}
 
 
 # ============================================================
@@ -584,7 +566,8 @@ class ImageEncoderViT(nn.Module):
             LayerNorm2d(out_chans),
         )
 
-    def forward(self, image: torch.Tensor):
+    def forward(self, image: torch.Tensor,
+                partner: torch.Tensor = None):
         x = self.patch_embed(image)
         if self.pos_embed is not None:
             x = x + self.pos_embed
@@ -592,7 +575,7 @@ class ImageEncoderViT(nn.Module):
         branch_out = None
         aux = {}
         if self.mbpfmoe is not None:
-            branch_out, aux = self.mbpfmoe(image)
+            branch_out, aux = self.mbpfmoe(image, partner)
 
         if branch_out is not None and self.fa is not None:
             a = branch_out
@@ -1013,9 +996,9 @@ class LoRA_Sam(nn.Module):
         nn.init.zeros_(w_B.weight)
 
     def forward(self, batched_input, multimask_output, image_size,
-                bbox_input=None):
+                bbox_input=None, partner_image=None):
         return self.sam(batched_input, multimask_output, image_size,
-                        bbox_input=bbox_input)
+                        bbox_input=bbox_input, partner_image=partner_image)
 
 
 # ============================================================
@@ -1040,14 +1023,18 @@ class Sam(nn.Module):
         return self.pixel_mean.device
 
     def forward(self, batched_input, multimask_output, image_size,
-                bbox_input=None):
+                bbox_input=None, partner_image=None):
         return self.forward_train(batched_input, multimask_output, image_size,
-                                  bbox_input=bbox_input)
+                                  bbox_input=bbox_input,
+                                  partner_image=partner_image)
 
     def forward_train(self, batched_input, multimask_output, image_size,
-                      bbox_input=None):
+                      bbox_input=None, partner_image=None):
         input_images = self.preprocess(batched_input)
-        image_embeddings, aux = self.image_encoder(input_images)
+        partner = None
+        if partner_image is not None:
+            partner = self.preprocess(partner_image)
+        image_embeddings, aux = self.image_encoder(input_images, partner)
         sparse_embeddings, dense_embeddings = self.prompt_encoder(
             points=None, boxes=bbox_input, masks=None)
         low_res_masks, iou_predictions = self.mask_decoder(
@@ -1155,7 +1142,7 @@ def _build_sam(image_size, num_classes, checkpoint=None,
                moe_patch_size=16, moe_patch_out_channels=768,
                moe_patch_shared=False, moe_pos_embed_shared=False,
                moe_expert_hidden=1024, moe_noise_train_only=True,
-               moe_cv_eps=1e-10, moe_shuffle_bands=False):
+               moe_mix_amplitude=True):
     # Fixed SAM ViT-B configuration.
     encoder_embed_dim = 768
     encoder_depth = 12
@@ -1174,8 +1161,7 @@ def _build_sam(image_size, num_classes, checkpoint=None,
         patch_size=moe_patch_size, out_channels=moe_patch_out_channels,
         patch_shared=moe_patch_shared, pos_embed_shared=moe_pos_embed_shared,
         expert_hidden=moe_expert_hidden, noise_train_only=moe_noise_train_only,
-        cv_eps=moe_cv_eps, use_moe=use_moe,
-        shuffle_bands=moe_shuffle_bands,
+        mix_amplitude=moe_mix_amplitude, use_moe=use_moe,
     )
 
     sam = Sam(
@@ -1227,7 +1213,7 @@ def build_sam_novel2(checkpoint=None, image_size=256,
                      moe_patch_size=16, moe_patch_out_channels=768,
                      moe_patch_shared=False, moe_pos_embed_shared=False,
                      moe_expert_hidden=1024, moe_noise_train_only=True,
-                     moe_cv_eps=1e-10, moe_shuffle_bands=False):
+                     moe_mix_amplitude=True):
     """Build the fixed SAM ViT-B + LoRA (rank 8) model with optional MBPFMoE and FA."""
     sam, _ = _build_sam(
         image_size=image_size, num_classes=num_classes,
@@ -1242,7 +1228,6 @@ def build_sam_novel2(checkpoint=None, image_size=256,
         moe_pos_embed_shared=moe_pos_embed_shared,
         moe_expert_hidden=moe_expert_hidden,
         moe_noise_train_only=moe_noise_train_only,
-        moe_cv_eps=moe_cv_eps,
-        moe_shuffle_bands=moe_shuffle_bands,
+        moe_mix_amplitude=moe_mix_amplitude,
     )
     return LoRA_Sam(sam, r=rank)

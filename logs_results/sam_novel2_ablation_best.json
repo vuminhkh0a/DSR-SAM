@@ -1,0 +1,51 @@
+{
+  "tag": "hyper_n24_k3_nomix",
+  "mean_ood_dice": 89.65666666666667,
+  "num_ood_rows": 36,
+  "expected_ood_rows": 36,
+  "baseline_tag": "hyper_sam_lora",
+  "baseline_mean_ood_dice": 89.39972222222222,
+  "best_modules_on": "hyper_n24_k3_nomix",
+  "best_modules_on_mean_ood_dice": 89.65666666666667,
+  "baseline_wins": false,
+  "delta_vs_baseline": 0.25694444444444287,
+  "per_seed": {
+    "values": {
+      "42": 89.86916666666667,
+      "0": 89.87,
+      "100": 89.23083333333334
+    },
+    "mean": 89.65666666666667,
+    "std": 0.30110982984557333,
+    "min": 89.23083333333334,
+    "max": 89.87,
+    "num_seeds": 3
+  },
+  "baseline_per_seed": {
+    "values": {
+      "42": 89.39083333333333,
+      "0": 89.52916666666667,
+      "100": 89.27916666666667
+    },
+    "mean": 89.39972222222222,
+    "std": 0.1022554293888896,
+    "min": 89.27916666666667,
+    "max": 89.52916666666667,
+    "num_seeds": 3
+  },
+  "incomplete_tags": {},
+  "config": {
+    "moe_filter_type": "gaussian",
+    "moe_filter_mode": "select",
+    "moe_num_experts": 24,
+    "moe_top_k": 3,
+    "lmd_imp": 0.0,
+    "lmd_load": 0.0,
+    "tag": "hyper_n24_k3_nomix",
+    "use_fft_branch": true,
+    "use_fa": true,
+    "use_moe": true,
+    "fusion_mode": "all",
+    "moe_mix_amplitude": false
+  }
+}

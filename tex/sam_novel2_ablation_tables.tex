@@ -1,0 +1,300 @@
+% ------------------------------------------------------------------
+% GENERATED FILE - do not edit by hand.
+% Regenerate with: python3 tools/make_sam_novel2_ablation_tables.py
+% Mean tables seeds: 42, 0, 100
+% Single-seed tables: 42
+% Source data: logs_results/results_sam_novel2_ablation_seed*.json
+% Ablation: hyper_sam_lora | hyper_n24_k3_nomix | hyper_n24_k3_mix
+% ------------------------------------------------------------------
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\section*{Ablation, mean $\pm$ sample std over seeds 42/0/100}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{BUS\_UC}. Mean $\pm$ sample std over seeds 42/0/100.}
+\label{tab:ablation_mean_bus_uc}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{BUS\_UC} & Baseline (SAM+LoRA) & 94.64$\pm$0.03 & 89.97$\pm$0.05 & 94.62$\pm$0.45 & 94.84$\pm$0.49 & 6.79$\pm$0.23 \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{94.74$\pm$0.07} & \textbf{90.13$\pm$0.11} & 94.69$\pm$0.14 & \textbf{94.93$\pm$0.17} & \textbf{6.37$\pm$0.21} \\
+ & Ours ($N=24$, $k=3$, mix) & 94.60$\pm$0.17 & 89.90$\pm$0.26 & \textbf{94.91$\pm$0.57} & 94.51$\pm$0.79 & 6.79$\pm$0.19 \\
+\addlinespace[3pt]
+\texttt{BUSBRA} & Baseline (SAM+LoRA) & 88.90$\pm$1.03 & 81.77$\pm$1.23 & 90.46$\pm$0.83 & 89.75$\pm$2.09 & 9.38$\pm$0.91 \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{91.11$\pm$0.50} & \textbf{84.24$\pm$0.64} & 91.03$\pm$0.36 & \textbf{92.11$\pm$0.70} & \textbf{8.13$\pm$0.41} \\
+ & Ours ($N=24$, $k=3$, mix) & 90.54$\pm$0.95 & 83.52$\pm$1.17 & \textbf{91.43$\pm$1.16} & 90.92$\pm$1.87 & 8.46$\pm$0.70 \\
+\addlinespace[3pt]
+\texttt{BUSI\_WHU} & Baseline (SAM+LoRA) & 89.56$\pm$0.86 & 82.24$\pm$0.96 & \textbf{93.19$\pm$1.15} & 87.84$\pm$1.85 & 8.73$\pm$0.79 \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{90.81$\pm$0.58} & \textbf{83.75$\pm$0.63} & 92.59$\pm$0.45 & \textbf{90.02$\pm$1.01} & \textbf{7.96$\pm$1.05} \\
+ & Ours ($N=24$, $k=3$, mix) & 90.44$\pm$0.57 & 83.23$\pm$0.63 & 93.15$\pm$1.32 & 88.99$\pm$1.67 & 8.85$\pm$2.35 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{BUSBRA}. Mean $\pm$ sample std over seeds 42/0/100.}
+\label{tab:ablation_mean_busbra}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{BUSBRA} & Baseline (SAM+LoRA) & 94.07$\pm$0.08 & 88.93$\pm$0.14 & 93.69$\pm$0.47 & \textbf{94.71$\pm$0.35} & 6.42$\pm$1.31 \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{94.12$\pm$0.12} & \textbf{89.04$\pm$0.21} & 93.95$\pm$0.58 & 94.55$\pm$0.40 & \textbf{5.54$\pm$0.28} \\
+ & Ours ($N=24$, $k=3$, mix) & 94.07$\pm$0.14 & 88.95$\pm$0.25 & \textbf{94.29$\pm$0.53} & 94.12$\pm$0.43 & 5.56$\pm$0.09 \\
+\addlinespace[3pt]
+\texttt{BUS\_UC} & Baseline (SAM+LoRA) & 93.71$\pm$0.26 & 88.44$\pm$0.34 & 93.41$\pm$0.40 & \textbf{94.39$\pm$0.40} & 8.03$\pm$0.38 \\
+ & Ours ($N=24$, $k=3$, no mix) & 93.76$\pm$0.09 & 88.41$\pm$0.19 & 93.55$\pm$0.85 & 94.19$\pm$0.89 & \textbf{7.90$\pm$0.13} \\
+ & Ours ($N=24$, $k=3$, mix) & \textbf{93.94$\pm$0.09} & \textbf{88.72$\pm$0.13} & \textbf{94.02$\pm$0.54} & 94.08$\pm$0.39 & 8.24$\pm$0.64 \\
+\addlinespace[3pt]
+\texttt{BUSI\_WHU} & Baseline (SAM+LoRA) & 91.25$\pm$0.36 & 84.59$\pm$0.44 & 93.58$\pm$0.54 & \textbf{89.98$\pm$0.83} & \textbf{9.04$\pm$1.09} \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{91.26$\pm$0.10} & \textbf{84.71$\pm$0.21} & 93.70$\pm$0.97 & 89.89$\pm$1.18 & 9.34$\pm$0.88 \\
+ & Ours ($N=24$, $k=3$, mix) & 91.06$\pm$0.21 & 84.41$\pm$0.35 & \textbf{94.19$\pm$0.54} & 89.24$\pm$0.64 & 9.32$\pm$1.26 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{BUSI\_WHU}. Mean $\pm$ sample std over seeds 42/0/100.}
+\label{tab:ablation_mean_busi_whu}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{BUSI\_WHU} & Baseline (SAM+LoRA) & \textbf{92.11$\pm$0.04} & 85.68$\pm$0.04 & 92.33$\pm$0.46 & 92.49$\pm$0.47 & \textbf{7.57$\pm$0.19} \\
+ & Ours ($N=24$, $k=3$, no mix) & 92.09$\pm$0.24 & \textbf{85.72$\pm$0.33} & \textbf{92.60$\pm$1.00} & 92.27$\pm$1.31 & 8.15$\pm$0.88 \\
+ & Ours ($N=24$, $k=3$, mix) & 92.09$\pm$0.21 & 85.63$\pm$0.36 & 91.47$\pm$1.23 & \textbf{93.27$\pm$1.66} & 8.79$\pm$0.53 \\
+\addlinespace[3pt]
+\texttt{BUS\_UC} & Baseline (SAM+LoRA) & \textbf{93.76$\pm$0.16} & \textbf{88.39$\pm$0.26} & \textbf{92.33$\pm$0.64} & 95.47$\pm$0.54 & 10.03$\pm$0.50 \\
+ & Ours ($N=24$, $k=3$, no mix) & 93.69$\pm$0.16 & 88.26$\pm$0.28 & 92.19$\pm$1.07 & 95.49$\pm$0.87 & \textbf{8.91$\pm$0.65} \\
+ & Ours ($N=24$, $k=3$, mix) & 93.44$\pm$0.26 & 87.84$\pm$0.45 & 91.02$\pm$1.19 & \textbf{96.25$\pm$0.84} & 10.00$\pm$1.01 \\
+\addlinespace[3pt]
+\texttt{BUSBRA} & Baseline (SAM+LoRA) & 90.96$\pm$0.19 & 83.96$\pm$0.44 & 89.42$\pm$1.08 & 93.71$\pm$0.80 & 9.82$\pm$0.91 \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{91.89$\pm$0.21} & \textbf{85.34$\pm$0.35} & \textbf{89.97$\pm$1.21} & 94.60$\pm$1.02 & \textbf{9.16$\pm$0.74} \\
+ & Ours ($N=24$, $k=3$, mix) & 91.64$\pm$0.23 & 84.85$\pm$0.38 & 88.79$\pm$1.61 & \textbf{95.31$\pm$1.35} & 10.04$\pm$1.46 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{OTU}. Mean $\pm$ sample std over seeds 42/0/100.}
+\label{tab:ablation_mean_otu}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{OTU} & Baseline (SAM+LoRA) & 93.02$\pm$0.13 & 87.55$\pm$0.11 & 92.96$\pm$1.08 & 93.77$\pm$1.11 & \textbf{8.08$\pm$0.32} \\
+ & Ours ($N=24$, $k=3$, no mix) & 92.91$\pm$0.12 & 87.38$\pm$0.08 & \textbf{93.10$\pm$1.02} & 93.41$\pm$1.13 & 8.35$\pm$0.15 \\
+ & Ours ($N=24$, $k=3$, mix) & \textbf{93.07$\pm$0.21} & \textbf{87.58$\pm$0.30} & 92.89$\pm$1.31 & \textbf{93.83$\pm$1.51} & 8.17$\pm$0.25 \\
+\addlinespace[3pt]
+\texttt{OVATUS} & Baseline (SAM+LoRA) & 94.61$\pm$0.24 & 89.92$\pm$0.40 & 96.57$\pm$0.40 & 92.94$\pm$0.81 & 10.99$\pm$0.18 \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{94.79$\pm$0.21} & \textbf{90.21$\pm$0.35} & 96.50$\pm$0.82 & \textbf{93.34$\pm$1.09} & \textbf{10.03$\pm$0.37} \\
+ & Ours ($N=24$, $k=3$, mix) & 94.64$\pm$0.32 & 89.94$\pm$0.57 & \textbf{97.28$\pm$0.40} & 92.33$\pm$0.82 & 10.89$\pm$0.62 \\
+\addlinespace[3pt]
+\texttt{USOVA} & Baseline (SAM+LoRA) & 83.70$\pm$0.32 & 73.26$\pm$0.31 & \textbf{86.89$\pm$0.67} & 82.66$\pm$1.83 & 31.70$\pm$2.01 \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{84.41$\pm$1.35} & \textbf{74.43$\pm$2.06} & 86.44$\pm$2.26 & \textbf{84.18$\pm$2.42} & \textbf{29.35$\pm$4.21} \\
+ & Ours ($N=24$, $k=3$, mix) & 83.56$\pm$1.33 & 73.07$\pm$1.88 & 85.51$\pm$1.54 & 83.16$\pm$3.99 & 31.71$\pm$1.82 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{OVATUS}. Mean $\pm$ sample std over seeds 42/0/100.}
+\label{tab:ablation_mean_ovatus}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{OVATUS} & Baseline (SAM+LoRA) & 96.21$\pm$0.10 & 92.77$\pm$0.19 & 96.63$\pm$0.46 & 95.92$\pm$0.51 & 6.54$\pm$0.31 \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{96.52$\pm$0.03} & \textbf{93.32$\pm$0.06} & \textbf{96.69$\pm$0.11} & 96.43$\pm$0.06 & \textbf{6.15$\pm$0.15} \\
+ & Ours ($N=24$, $k=3$, mix) & 96.41$\pm$0.08 & 93.12$\pm$0.17 & 96.05$\pm$0.33 & \textbf{96.85$\pm$0.30} & 6.24$\pm$0.20 \\
+\addlinespace[3pt]
+\texttt{OTU} & Baseline (SAM+LoRA) & 90.04$\pm$0.40 & 83.10$\pm$0.45 & 89.58$\pm$1.75 & 91.56$\pm$2.11 & \textbf{12.95$\pm$1.85} \\
+ & Ours ($N=24$, $k=3$, no mix) & 90.03$\pm$0.87 & 83.18$\pm$1.02 & \textbf{89.81$\pm$1.26} & 91.38$\pm$0.82 & 13.23$\pm$1.16 \\
+ & Ours ($N=24$, $k=3$, mix) & \textbf{90.13$\pm$0.45} & \textbf{83.23$\pm$0.69} & 88.55$\pm$1.00 & \textbf{92.88$\pm$1.22} & 14.68$\pm$1.69 \\
+\addlinespace[3pt]
+\texttt{USOVA} & Baseline (SAM+LoRA) & 82.11$\pm$0.82 & 71.21$\pm$1.04 & \textbf{86.81$\pm$1.73} & 79.42$\pm$2.37 & 35.85$\pm$1.96 \\
+ & Ours ($N=24$, $k=3$, no mix) & 82.26$\pm$1.12 & 71.40$\pm$1.52 & 84.55$\pm$1.01 & \textbf{81.46$\pm$2.79} & 36.81$\pm$3.53 \\
+ & Ours ($N=24$, $k=3$, mix) & \textbf{82.56$\pm$0.21} & \textbf{71.86$\pm$0.23} & 85.85$\pm$0.15 & 80.73$\pm$0.61 & \textbf{35.21$\pm$1.33} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{USOVA}. Mean $\pm$ sample std over seeds 42/0/100.}
+\label{tab:ablation_mean_usova}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{USOVA} & Baseline (SAM+LoRA) & \textbf{88.32$\pm$0.81} & \textbf{80.16$\pm$1.21} & \textbf{86.25$\pm$0.61} & 91.61$\pm$1.64 & \textbf{23.29$\pm$0.91} \\
+ & Ours ($N=24$, $k=3$, no mix) & 87.83$\pm$1.20 & 79.24$\pm$1.93 & 83.39$\pm$2.98 & \textbf{93.50$\pm$1.33} & 24.98$\pm$2.34 \\
+ & Ours ($N=24$, $k=3$, mix) & 87.61$\pm$0.93 & 78.89$\pm$1.55 & 83.59$\pm$3.18 & 93.41$\pm$1.32 & 26.25$\pm$1.58 \\
+\addlinespace[3pt]
+\texttt{OTU} & Baseline (SAM+LoRA) & \textbf{84.42$\pm$0.37} & \textbf{73.94$\pm$0.42} & \textbf{81.51$\pm$0.33} & \textbf{89.26$\pm$1.03} & \textbf{18.74$\pm$0.18} \\
+ & Ours ($N=24$, $k=3$, no mix) & 82.90$\pm$2.29 & 72.04$\pm$2.83 & 80.50$\pm$4.41 & 87.77$\pm$7.36 & 20.86$\pm$5.67 \\
+ & Ours ($N=24$, $k=3$, mix) & 82.57$\pm$3.16 & 71.89$\pm$3.25 & 80.20$\pm$5.21 & 87.29$\pm$4.38 & 24.11$\pm$9.14 \\
+\addlinespace[3pt]
+\texttt{OVATUS} & Baseline (SAM+LoRA) & \textbf{89.76$\pm$0.53} & \textbf{81.63$\pm$0.86} & \textbf{90.29$\pm$0.84} & 89.76$\pm$1.56 & \textbf{16.32$\pm$0.78} \\
+ & Ours ($N=24$, $k=3$, no mix) & 88.97$\pm$1.84 & 80.48$\pm$2.77 & 89.68$\pm$3.72 & 89.34$\pm$6.51 & 17.60$\pm$2.87 \\
+ & Ours ($N=24$, $k=3$, mix) & 89.45$\pm$0.56 & 81.10$\pm$0.87 & 89.54$\pm$2.62 & \textbf{89.98$\pm$3.64} & 17.58$\pm$1.30 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\clearpage
+\section*{Ablation, seed 42 only}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{BUS\_UC}. Seed 42 only.}
+\label{tab:ablation_seed42_bus_uc}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{BUS\_UC} & Baseline (SAM+LoRA) & 94.61 & 89.92 & 95.13 & 94.28 & 6.58 \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{94.82} & \textbf{90.26} & 94.71 & \textbf{95.07} & \textbf{6.13} \\
+ & Ours ($N=24$, $k=3$, mix) & 94.40 & 89.61 & \textbf{95.43} & 93.70 & 6.97 \\
+\addlinespace[3pt]
+\texttt{BUSBRA} & Baseline (SAM+LoRA) & 88.60 & 81.49 & 91.26 & 88.63 & 9.50 \\
+ & Ours ($N=24$, $k=3$, no mix) & 90.55 & 83.54 & 91.01 & \textbf{91.31} & 7.89 \\
+ & Ours ($N=24$, $k=3$, mix) & \textbf{90.80} & \textbf{83.98} & \textbf{92.67} & 90.19 & \textbf{7.66} \\
+\addlinespace[3pt]
+\texttt{BUSI\_WHU} & Baseline (SAM+LoRA) & 88.79 & 81.43 & \textbf{94.35} & 86.10 & 7.84 \\
+ & Ours ($N=24$, $k=3$, no mix) & 90.16 & 83.04 & 92.82 & \textbf{89.12} & \textbf{7.52} \\
+ & Ours ($N=24$, $k=3$, mix) & \textbf{90.65} & \textbf{83.38} & 94.29 & 88.03 & 8.38 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{BUSBRA}. Seed 42 only.}
+\label{tab:ablation_seed42_busbra}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{BUSBRA} & Baseline (SAM+LoRA) & 94.07 & 88.95 & 93.50 & 94.91 & 7.91 \\
+ & Ours ($N=24$, $k=3$, no mix) & 93.99 & 88.81 & 93.29 & \textbf{95.00} & 5.74 \\
+ & Ours ($N=24$, $k=3$, mix) & \textbf{94.23} & \textbf{89.23} & \textbf{94.73} & 93.97 & \textbf{5.48} \\
+\addlinespace[3pt]
+\texttt{BUS\_UC} & Baseline (SAM+LoRA) & \textbf{94.01} & \textbf{88.82} & 93.45 & 94.73 & 7.61 \\
+ & Ours ($N=24$, $k=3$, no mix) & 93.72 & 88.33 & 92.67 & \textbf{94.99} & 8.04 \\
+ & Ours ($N=24$, $k=3$, mix) & 94.00 & \textbf{88.82} & \textbf{94.26} & 93.96 & \textbf{7.53} \\
+\addlinespace[3pt]
+\texttt{BUSI\_WHU} & Baseline (SAM+LoRA) & \textbf{91.67} & \textbf{85.10} & 93.46 & 90.64 & \textbf{8.34} \\
+ & Ours ($N=24$, $k=3$, no mix) & 91.34 & 84.89 & 92.72 & \textbf{91.19} & 10.07 \\
+ & Ours ($N=24$, $k=3$, mix) & 91.18 & 84.60 & \textbf{94.76} & 88.92 & 10.07 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{BUSI\_WHU}. Seed 42 only.}
+\label{tab:ablation_seed42_busi_whu}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{BUSI\_WHU} & Baseline (SAM+LoRA) & 92.06 & 85.65 & \textbf{92.51} & 92.27 & 7.79 \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{92.32} & \textbf{86.05} & 91.45 & 93.78 & \textbf{7.61} \\
+ & Ours ($N=24$, $k=3$, mix) & 92.22 & 85.83 & 90.51 & \textbf{94.44} & 8.74 \\
+\addlinespace[3pt]
+\texttt{BUS\_UC} & Baseline (SAM+LoRA) & \textbf{93.92} & \textbf{88.66} & \textbf{92.54} & 95.56 & \textbf{9.53} \\
+ & Ours ($N=24$, $k=3$, no mix) & 93.51 & 87.95 & 90.96 & 96.48 & 9.65 \\
+ & Ours ($N=24$, $k=3$, mix) & 93.14 & 87.32 & 89.78 & \textbf{97.02} & 10.85 \\
+\addlinespace[3pt]
+\texttt{BUSBRA} & Baseline (SAM+LoRA) & 90.86 & 83.73 & \textbf{89.64} & 93.20 & 10.28 \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{91.77} & \textbf{85.06} & 88.57 & 95.76 & \textbf{8.90} \\
+ & Ours ($N=24$, $k=3$, mix) & 91.56 & 84.70 & 87.48 & \textbf{96.56} & 11.09 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{OTU}. Seed 42 only.}
+\label{tab:ablation_seed42_otu}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{OTU} & Baseline (SAM+LoRA) & \textbf{93.10} & \textbf{87.56} & 91.83 & \textbf{94.97} & 8.44 \\
+ & Ours ($N=24$, $k=3$, no mix) & 92.89 & 87.32 & \textbf{94.09} & 92.33 & \textbf{8.20} \\
+ & Ours ($N=24$, $k=3$, mix) & 93.02 & 87.50 & 91.71 & 94.96 & 8.39 \\
+\addlinespace[3pt]
+\texttt{OVATUS} & Baseline (SAM+LoRA) & \textbf{94.72} & \textbf{90.09} & 96.50 & \textbf{93.20} & 11.09 \\
+ & Ours ($N=24$, $k=3$, no mix) & 94.71 & 90.06 & \textbf{97.35} & 92.38 & \textbf{10.20} \\
+ & Ours ($N=24$, $k=3$, mix) & 94.51 & 89.73 & 96.96 & 92.42 & 11.53 \\
+\addlinespace[3pt]
+\texttt{USOVA} & Baseline (SAM+LoRA) & 83.84 & 73.34 & 86.37 & 82.96 & 32.96 \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{85.15} & \textbf{75.58} & \textbf{89.02} & 83.69 & \textbf{28.33} \\
+ & Ours ($N=24$, $k=3$, mix) & 85.08 & 75.20 & 83.76 & \textbf{87.76} & 29.69 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{OVATUS}. Seed 42 only.}
+\label{tab:ablation_seed42_ovatus}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{OVATUS} & Baseline (SAM+LoRA) & 96.20 & 92.76 & \textbf{97.16} & 95.37 & 6.55 \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{96.50} & \textbf{93.29} & 96.62 & 96.48 & \textbf{6.30} \\
+ & Ours ($N=24$, $k=3$, mix) & 96.31 & 92.93 & 95.84 & \textbf{96.87} & 6.47 \\
+\addlinespace[3pt]
+\texttt{OTU} & Baseline (SAM+LoRA) & 89.96 & 82.98 & \textbf{91.60} & 89.35 & \textbf{10.88} \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{90.79} & \textbf{84.12} & 91.26 & 91.26 & 12.78 \\
+ & Ours ($N=24$, $k=3$, mix) & 89.99 & 83.06 & 87.43 & \textbf{93.69} & 16.62 \\
+\addlinespace[3pt]
+\texttt{USOVA} & Baseline (SAM+LoRA) & 81.44 & 70.63 & \textbf{86.50} & 78.31 & \textbf{34.35} \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{83.12} & \textbf{72.54} & 84.67 & \textbf{82.83} & 38.45 \\
+ & Ours ($N=24$, $k=3$, mix) & 82.72 & 71.95 & 85.68 & 81.29 & 36.20 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source domain: \texttt{USOVA}. Seed 42 only.}
+\label{tab:ablation_seed42_usova}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{USOVA} & Baseline (SAM+LoRA) & 88.58 & 80.43 & 86.95 & 91.06 & \textbf{22.73} \\
+ & Ours ($N=24$, $k=3$, no mix) & 86.57 & 77.23 & 80.11 & \textbf{95.04} & 27.68 \\
+ & Ours ($N=24$, $k=3$, mix) & \textbf{88.67} & \textbf{80.64} & \textbf{87.01} & 92.00 & 24.53 \\
+\addlinespace[3pt]
+\texttt{OTU} & Baseline (SAM+LoRA) & \textbf{84.82} & \textbf{74.39} & 81.14 & 90.43 & 18.92 \\
+ & Ours ($N=24$, $k=3$, no mix) & 83.42 & 72.42 & 75.42 & \textbf{94.94} & 20.44 \\
+ & Ours ($N=24$, $k=3$, mix) & 84.45 & 73.84 & \textbf{86.00} & 84.45 & \textbf{16.59} \\
+\addlinespace[3pt]
+\texttt{OVATUS} & Baseline (SAM+LoRA) & 90.06 & 82.08 & 89.33 & 91.30 & 15.42 \\
+ & Ours ($N=24$, $k=3$, no mix) & \textbf{90.19} & \textbf{82.32} & 85.48 & \textbf{95.89} & \textbf{15.30} \\
+ & Ours ($N=24$, $k=3$, mix) & 88.93 & 80.29 & \textbf{92.37} & 86.23 & 18.56 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

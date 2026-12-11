@@ -1,0 +1,23 @@
+# SAM-novel2 study: ablation | seeds=(42, 0, 100)
+# Cases: 3 per seed (1 baseline + 2 modules-on)
+# Band amplitude mixing: per case (ablation: *_nomix / *_mix)
+# Device: cuda:2 -> 3 seeds in parallel
+#   seed 42 on cuda:2
+#   seed 0 on cuda:2
+#   seed 100 on cuda:2
+# Best hyperparameters: hyper_n24_k3_nomix
+# Mean OOD Dice: 89.6567 (36 OOD rows across 3 seeds)
+# Baseline (hyper_sam_lora): 89.3997 | delta +0.2569
+# Winner written to /mnt/nvme0/home/utbt/KhoaVM/y_DG/logs_results/sam_novel2_ablation_best.json
+# All SAM-novel2 studies complete.
+# Study        : ablation
+# Study logs   : /mnt/nvme0/home/utbt/KhoaVM/y_DG/logs_results/log_sam_novel2_ablation_seed<seed>.txt
+# Study results: /mnt/nvme0/home/utbt/KhoaVM/y_DG/logs_results/results_sam_novel2_ablation_seed<seed>.json
+# Best config  : /mnt/nvme0/home/utbt/KhoaVM/y_DG/logs_results/sam_novel2_ablation_best.json
+# SAM-novel2 study: ablation | seeds=(42, 0, 100)
+# Cases: 3 per seed (1 baseline + 2 modules-on)
+# Band amplitude mixing: per case (ablation: *_nomix / *_mix)
+# Device: cuda:3 -> 3 seeds in parallel
+#   seed 42 on cuda:3
+#   seed 0 on cuda:3
+#   seed 100 on cuda:3

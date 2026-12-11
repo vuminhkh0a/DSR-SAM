@@ -2,17 +2,13 @@
 
 Loss:
     L_sup   = CE + Dice on sigmoid predictions
-    L_total = L_sup + lmd_load * L_load + lmd_imp * L_imp
-
-``L_load`` and ``L_imp`` are produced by MBPFMoE.  When the MoE is disabled
-they are zero.
+    L_total = L_sup
 """
 import os
 import sys
 import time
 
 import torch
-import torch.nn.functional as F
 import torch.nn as nn
 import torch.optim as optim
 
@@ -24,7 +20,7 @@ class SegLoss(nn.Module):
 
     def forward(self, logits, targets):
         probs = torch.sigmoid(logits)
-        ce = F.binary_cross_entropy_with_logits(logits, targets)
+        ce = loss_ce(probs, targets)
         dice = loss_dice(probs, targets)
         return ce + dice, ce, dice
 
@@ -47,13 +43,15 @@ def save_checkpoint(model, path):
     torch.save(checkpoint_state(model), path)
 
 
-def _aux_terms(outputs, loss_sup, lmd_load, lmd_imp):
-    aux = outputs.get('aux') or {}
-    zero = loss_sup.new_zeros(())
-    load = aux.get('load_loss', zero)
-    imp = aux.get('importance_loss', zero)
-    total = loss_sup + lmd_load * load + lmd_imp * imp
-    return total, load, imp
+def _partner_batch(dataset, n_samples, device):
+    """Random training images (different draw per call) for band mixing.
+
+    The partner is only used for the amplitude of its bands, never for the
+    label.  A partner that happens to be the same image is a no-op mix.
+    """
+    idx = torch.randint(0, len(dataset), (n_samples,))
+    images = torch.stack([dataset[int(j)][0] for j in idx])
+    return images.to(device, non_blocking=True)
 
 
 def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg):
@@ -62,22 +60,23 @@ def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg):
     running_sup = 0.0
     running_ce = 0.0
     running_dice = 0.0
-    running_load = 0.0
-    running_imp = 0.0
-    lmd_load = cfg.get('lmd_load', 0.1)
-    lmd_imp = cfg.get('lmd_imp', 0.1)
+    mix_amplitude = bool(cfg.get('moe_mix_amplitude', True))
 
     for images, masks, bbox in loader:
         images = images.to(device, non_blocking=True)
         masks = masks.to(device, non_blocking=True)
         bbox = bbox.to(device, non_blocking=True)
 
+        partner = None
+        if mix_amplitude:
+            partner = _partner_batch(loader.dataset, images.shape[0], device)
+
         optimizer.zero_grad()
         outputs = model(images, multimask_output=False,
-                        image_size=images.shape[-1], bbox_input=bbox)
+                        image_size=images.shape[-1], bbox_input=bbox,
+                        partner_image=partner)
         loss_sup, loss_ce_, loss_dice_ = seg_loss(outputs['masks'], masks)
-        loss, loss_load_, loss_imp_ = _aux_terms(
-            outputs, loss_sup, lmd_load, lmd_imp)
+        loss = loss_sup
 
         if not torch.isfinite(loss):
             print(f'  [warn] non-finite loss ({loss.item()}); skipping batch')
@@ -91,16 +90,14 @@ def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg):
         running_sup += loss_sup.item()
         running_ce += loss_ce_.item()
         running_dice += loss_dice_.item()
-        running_load += loss_load_.item()
-        running_imp += loss_imp_.item()
 
     n = max(len(loader), 1)
     return (running_total / n, running_sup / n, running_ce / n,
-            running_dice / n, running_load / n, running_imp / n)
+            running_dice / n)
 
 
 @torch.no_grad()
-def validate_epoch(model, loader, device, lmd_load=0.1, lmd_imp=0.1):
+def validate_epoch(model, loader, device):
     model.eval()
     running_total = 0.0
     running_sup = 0.0
@@ -118,9 +115,8 @@ def validate_epoch(model, loader, device, lmd_load=0.1, lmd_imp=0.1):
         outputs = model(images, multimask_output=False,
                         image_size=images.shape[-1], bbox_input=bbox)
         probs = torch.sigmoid(outputs['masks'].float())
-        sup = (F.binary_cross_entropy(probs, masks) + loss_dice(probs, masks)) / 2
-        total, _, _ = _aux_terms(outputs, sup, lmd_load, lmd_imp)
-        running_total += total.item()
+        sup = (loss_ce(probs, masks) + loss_dice(probs, masks)) / 2
+        running_total += sup.item()
         running_sup += sup.item()
 
         results = metric_dice_iou_prec_rec_hd95(
@@ -144,8 +140,6 @@ def train_sam_novel2(model, train_loader, val_loader, device, cfg):
     n_epochs = cfg['n_epochs']
     base_lr = cfg['base_lr']
     patience = cfg.get('patience', 20)
-    lmd_load = cfg.get('lmd_load', 0.1)
-    lmd_imp = cfg.get('lmd_imp', 0.1)
 
     os.makedirs(model_dir, exist_ok=True)
     best_path = os.path.join(model_dir, f'{prefix}_best.pth')
@@ -166,12 +160,10 @@ def train_sam_novel2(model, train_loader, val_loader, device, cfg):
         print(f'Epoch [{epoch}/{n_epochs}]')
         sys.stdout.flush()
 
-        (train_total, train_sup, train_ce, train_dice, train_load,
-         train_imp) = train_one_epoch(
+        (train_total, train_sup, train_ce, train_dice) = train_one_epoch(
             model, train_loader, device, optimizer, seg_loss, cfg)
         (val_total, val_sup, val_dice, val_iou, val_prec, val_rec,
-         val_hd95) = validate_epoch(
-            model, val_loader, device, lmd_load=lmd_load, lmd_imp=lmd_imp)
+         val_hd95) = validate_epoch(model, val_loader, device)
 
         is_best = val_total < best_val_total
         prev_str = (f'{best_val_total:.4f}'
@@ -189,9 +181,8 @@ def train_sam_novel2(model, train_loader, val_loader, device, cfg):
         avg_time = sum(epoch_times) / len(epoch_times)
         remaining = avg_time * (n_epochs - epoch)
 
-        print(f'  Train Loss: {train_total:.4f} | Sup: {train_sup:.4f} | '
-              f'CE: {train_ce:.4f} | Dice: {train_dice:.4f} | '
-              f'L_load: {train_load:.4f} | L_imp: {train_imp:.4f}')
+        print(f'  Train Loss: {train_total:.4f} | '
+              f'CE: {train_ce:.4f} | Dice: {train_dice:.4f}')
         print(f'  Val Loss: {val_total:.4f} | Val Sup: {val_sup:.4f} | '
               f'Best Val Loss: {best_val_total:.4f}')
         print(f'  Dice: {val_dice:.2f}  IoU: {val_iou:.2f}  '
