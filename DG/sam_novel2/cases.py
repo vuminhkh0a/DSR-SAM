@@ -11,12 +11,28 @@ The remaining cases use MBPFMoE + FA with axes:
     filter_type      : gaussian (fixed)
 
 That is 1 + 5 x 5 = 26 cases.
+
+Multi-partner variant (study ``hyper_mp``)
+-----------------------------------------
+``HYPER_MIX_CASES`` is the same 5 x 5 (N, k) grid with band amplitude mixing
+turned on and a different donor image drawn per band
+(``moe_mix_amplitude=True``, ``moe_multi_partner_image=True``).  Tags are the
+plain ``hyper_n<N>_k<K>`` names, so the two grids compare row by row, while the
+two runs write to different results files.  The baseline case is omitted: it
+carries no frequency branch, so it is identical to the baseline of the 26-case
+grid.
+
+Single-partner variant (study ``hyper_1p``)
+-------------------------------------------
+``HYPER_1P_CASES`` is the same 5 x 5 (N, k) grid with band amplitude mixing and
+one donor image per sample reused for every band
+(``moe_mix_amplitude=True``, ``moe_multi_partner_image=False``).  No baseline.
 """
 from itertools import product
 
 
-EXPERT_COUNTS = (8, 16, 24, 32, 40)
-TOP_KS = (1, 2, 3, 4, 5)
+EXPERT_COUNTS = (8, 16, 24)
+TOP_KS = (1, 2, 3)
 FILTER_MODE = 'select'
 FILTER_TYPE = 'gaussian'
 HYPER_BASELINE_TAG = 'hyper_sam_lora'
@@ -34,15 +50,25 @@ def hyper_tag(experts, top_k):
     return f'hyper_n{experts}_k{top_k}'
 
 
-def build_hyper_cases():
-    cases = [{
-        'tag': HYPER_BASELINE_TAG,
-        'use_fft_branch': False,
-        'use_fa': False,
-        'use_moe': False,
-        'fusion_mode': 'all',
-        'moe_mix_amplitude': False,
-    }]
+def build_hyper_cases(mix_amplitude=False, multi_partner_image=False,
+                      include_baseline=True):
+    """Build one (N, k) grid.
+
+    ``mix_amplitude`` and ``multi_partner_image`` are written into every
+    modules-on case.  The baseline case has no branch, so it always keeps
+    ``moe_mix_amplitude=False`` regardless of the arguments.
+    """
+    cases = []
+    if include_baseline:
+        cases.append({
+            'tag': HYPER_BASELINE_TAG,
+            'use_fft_branch': False,
+            'use_fa': False,
+            'use_moe': False,
+            'fusion_mode': 'all',
+            'moe_mix_amplitude': False,
+            'moe_multi_partner_image': False,
+        })
     for experts, top_k in product(EXPERT_COUNTS, TOP_KS):
         cases.append({
             'tag': hyper_tag(experts, top_k),
@@ -56,12 +82,25 @@ def build_hyper_cases():
             'moe_filter_mode': FILTER_MODE,
             # The 26-case grid keeps its original meaning (no mixing); the
             # *_mix ablation case turns it on explicitly.
-            'moe_mix_amplitude': False,
+            'moe_mix_amplitude': bool(mix_amplitude),
+            'moe_multi_partner_image': bool(multi_partner_image),
         })
     return cases
 
 
 HYPER_CASES = build_hyper_cases()
+
+# Study ``hyper_mp``: 25 modules-on cases (no baseline) with band amplitude
+# mixing and one donor image per band.  Same (N, k) tags as HYPER_CASES.
+HYPER_MIX_CASES = build_hyper_cases(mix_amplitude=True,
+                                    multi_partner_image=True,
+                                    include_baseline=False)
+
+# Study ``hyper_1p``: 25 modules-on cases (no baseline) with band amplitude
+# mixing and one donor image per sample shared by all bands.  Same (N, k) tags.
+HYPER_1P_CASES = build_hyper_cases(mix_amplitude=True,
+                                   multi_partner_image=False,
+                                   include_baseline=False)
 
 # ---------------------------------------------------------------------------
 # 3-case ablation (both combos, 3 seeds):

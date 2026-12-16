@@ -21,3 +21,12 @@
 #   seed 42 on cuda:3
 #   seed 0 on cuda:3
 #   seed 100 on cuda:3
+# Best hyperparameters: hyper_n24_k3_nomix
+# Mean OOD Dice: 89.8914 (36 OOD rows across 3 seeds)
+# Baseline (hyper_sam_lora): 89.3994 | delta +0.4919
+# Winner written to /mnt/nvme0/home/utbt/KhoaVM/y_DG/logs_results/sam_novel2_ablation_best.json
+# All SAM-novel2 studies complete.
+# Study        : ablation
+# Study logs   : /mnt/nvme0/home/utbt/KhoaVM/y_DG/logs_results/log_sam_novel2_ablation_seed<seed>.txt
+# Study results: /mnt/nvme0/home/utbt/KhoaVM/y_DG/logs_results/results_sam_novel2_ablation_seed<seed>.json
+# Best config  : /mnt/nvme0/home/utbt/KhoaVM/y_DG/logs_results/sam_novel2_ablation_best.json

@@ -31,7 +31,7 @@ set_seed(ENV_SEED)
 RESULTS_FILE = os.environ.get(
     'SAM_NOVEL2_RESULTS_FILE',
     f'logs_results/results_sam_novel2_seed{ENV_SEED}.json')
-RUN_TAG = 'fa_moe'
+RUN_TAG = os.environ.get('SAM_NOVEL2_RUN_TAG', 'fa_moe')
 WEIGHT_DIR = os.environ.get('SAM_NOVEL2_WEIGHT_DIR',
                             os.path.join('weights', 'sam_novel2'))
 
@@ -89,6 +89,7 @@ def run_single_source(combo, source, targets, cfg, runner):
             moe_expert_hidden=cfg['moe_expert_hidden'],
             moe_noise_train_only=cfg['moe_noise_train_only'],
             moe_mix_amplitude=cfg['moe_mix_amplitude'],
+            moe_multi_partner_image=cfg['moe_multi_partner_image'],
         ).to(device)
 
         params = sum(p.numel() for p in model.parameters())
@@ -179,6 +180,12 @@ CONFIG = {
     # Train-only band-wise amplitude mixup (phase kept); False = plain
     # band -> expert mapping (previous behaviour).
     'moe_mix_amplitude': True,
+    # True : one random training image per band (band i <-> donor band i).
+    # False: one random training image per sample, reused for every band.
+    # Defaults to the old single-donor behaviour; run.sh exports
+    # SAM_NOVEL2_MULTI_PARTNER=1 to select the per-band variant.
+    'moe_multi_partner_image':
+        os.environ.get('SAM_NOVEL2_MULTI_PARTNER', '0') == '1',
 
     'model_dir': WEIGHT_DIR,
 }

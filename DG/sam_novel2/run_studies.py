@@ -3,6 +3,12 @@
 Studies (``SAM_NOVEL2_STUDY``):
     ``hyper`` (default)  26-case grid (baseline + N x K, no amplitude mixing)
                          -> ``results_sam_novel2_hyper_seed<seed>.json``
+    ``hyper_mp``         25 cases (N x K, no baseline): amplitude mixing with
+                         one donor image per band
+                         -> ``results_sam_novel2_hyper_mp_seed<seed>.json``
+    ``hyper_1p``         25 cases (N x K, no baseline): amplitude mixing with
+                         one donor image per sample shared by all bands
+                         -> ``results_sam_novel2_hyper_1p_seed<seed>.json``
     ``ablation``         3 cases: baseline / ``hyper_n24_k3_nomix`` /
                          ``hyper_n24_k3_mix``
                          -> ``results_sam_novel2_ablation_seed<seed>.json``
@@ -28,7 +34,8 @@ import subprocess
 import sys
 
 from DG.sam_novel2.cases import (
-    ABLATION_CASES, HYPER_BASELINE_TAG, HYPER_CASES, REFERENCE_BEST)
+    ABLATION_CASES, HYPER_BASELINE_TAG, HYPER_CASES, HYPER_MIX_CASES,
+    HYPER_1P_CASES, REFERENCE_BEST)
 from DG.sam_novel2.data import DATASET_COMBOS
 
 SEEDS = tuple(
@@ -42,13 +49,22 @@ if len(set(SEEDS)) != len(SEEDS):
 OUT_DIR = os.environ.get('SAM_NOVEL2_OUT_DIR', 'logs_results')
 WEIGHT_DIR = os.environ.get(
     'SAM_NOVEL2_WEIGHT_DIR', os.path.join('weights', 'sam_novel2'))
-# Study selector: 'hyper' (26-case grid, no mixing) or 'ablation'
-# (baseline / MBPF-MoE no-mix / MBPF-MoE mix, N=24 K=3).
+# Study selector: 'hyper' (26-case grid, no mixing), 'hyper_mp' (25 cases: N x K
+# with band amplitude mixing and one donor image per band, no baseline),
+# 'hyper_1p' (25 cases: N x K with band amplitude mixing, one donor image per
+# sample shared by all bands, no baseline) or 'ablation' (baseline / MBPF-MoE
+# no-mix / MBPF-MoE mix, N=24 K=3).
+STUDIES = {
+    'hyper': HYPER_CASES,
+    'hyper_mp': HYPER_MIX_CASES,
+    'hyper_1p': HYPER_1P_CASES,
+    'ablation': ABLATION_CASES,
+}
 STUDY = os.environ.get('SAM_NOVEL2_STUDY', 'hyper')
-if STUDY not in ('hyper', 'ablation'):
-    raise SystemExit(f"SAM_NOVEL2_STUDY must be 'hyper' or 'ablation', "
-                     f'got {STUDY!r}')
-CASES = ABLATION_CASES if STUDY == 'ablation' else HYPER_CASES
+if STUDY not in STUDIES:
+    raise SystemExit(
+        f'SAM_NOVEL2_STUDY must be one of {sorted(STUDIES)}, got {STUDY!r}')
+CASES = STUDIES[STUDY]
 HYPER_RESULTS = os.path.join(
     OUT_DIR, f'results_sam_novel2_{STUDY}_seed{{seed}}.json')
 HYPER_LOG = os.path.join(
@@ -332,10 +348,13 @@ def main():
     os.makedirs(WEIGHT_DIR, exist_ok=True)
 
     print(f'# SAM-novel2 study: {STUDY} | seeds={SEEDS}')
+    n_modules = sum(1 for case in CASES if case.get('use_fft_branch'))
     print(f'# Cases: {len(CASES)} per seed '
-          f'(1 baseline + {len(CASES) - 1} modules-on)')
-    print(f'# Band amplitude mixing: per case '
-          f'(ablation: *_nomix / *_mix)')
+          f'({len(CASES) - n_modules} baseline + {n_modules} modules-on)')
+    print(f'# mix_amplitude: '
+          f'{sorted({bool(c.get("moe_mix_amplitude", False)) for c in CASES})}'
+          f' | multi_partner_image: '
+          f'{sorted({bool(c.get("moe_multi_partner_image", False)) for c in CASES})}')
     sys.stdout.flush()
 
     _preflight_devices(DEVICES)

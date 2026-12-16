@@ -1,0 +1,133 @@
+% ------------------------------------------------------------------
+% GENERATED FILE - do not edit by hand.
+% Regenerate with: python3 tools/make_sam_novel2_baseline_vs_multi_partner.py
+% Seeds: 42, 0, 100 (mean $\pm$ sample std)
+% Rows: hyper_sam_lora (ablation) | multi_partner
+% Source data: logs_results/results_sam_novel2_ablation_seed*.json
+%              logs_results/results_sam_novel2_multi_partner_seed*.json
+% ------------------------------------------------------------------
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{table}[t]
+\centering
+\caption{Source: BUS\_UC}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{BUS\_UC} & Baseline & 94.60$\pm$0.07 & 89.88$\pm$0.13 & \textbf{94.64$\pm$0.44} & 94.75$\pm$0.51 & \textbf{6.66$\pm$0.23} \\
+ & Ours (multi-partner) & \textbf{94.66$\pm$0.04} & \textbf{89.99$\pm$0.08} & 94.42$\pm$0.45 & \textbf{95.06$\pm$0.46} & 6.66$\pm$0.34 \\
+\addlinespace[3pt]
+\texttt{BUSBRA} & Baseline & 89.30$\pm$0.61 & 82.19$\pm$0.59 & \textbf{91.13$\pm$0.27} & 89.62$\pm$1.00 & 9.25$\pm$1.10 \\
+ & Ours (multi-partner) & \textbf{90.95$\pm$0.12} & \textbf{83.87$\pm$0.19} & 90.66$\pm$0.38 & \textbf{92.10$\pm$0.56} & \textbf{8.26$\pm$0.31} \\
+\addlinespace[3pt]
+\texttt{BUSI\_WHU} & Baseline & 89.52$\pm$0.83 & 82.18$\pm$0.69 & \textbf{93.19$\pm$0.54} & 87.66$\pm$0.94 & 9.95$\pm$2.19 \\
+ & Ours (multi-partner) & \textbf{91.08$\pm$0.29} & \textbf{84.00$\pm$0.44} & 92.45$\pm$0.27 & \textbf{90.43$\pm$0.81} & \textbf{7.66$\pm$1.16} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source: BUSBRA}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{BUSBRA} & Baseline & \textbf{94.08$\pm$0.06} & \textbf{88.95$\pm$0.12} & 93.71$\pm$0.39 & \textbf{94.72$\pm$0.32} & 6.05$\pm$0.88 \\
+ & Ours (multi-partner) & 94.06$\pm$0.05 & 88.93$\pm$0.08 & \textbf{94.06$\pm$0.50} & 94.35$\pm$0.50 & \textbf{5.49$\pm$0.15} \\
+\addlinespace[3pt]
+\texttt{BUS\_UC} & Baseline & 93.98$\pm$0.11 & 88.80$\pm$0.17 & 93.66$\pm$0.32 & \textbf{94.50$\pm$0.49} & 8.60$\pm$0.62 \\
+ & Ours (multi-partner) & \textbf{94.02$\pm$0.18} & \textbf{88.87$\pm$0.28} & \textbf{94.07$\pm$0.38} & 94.19$\pm$0.09 & \textbf{7.74$\pm$0.46} \\
+\addlinespace[3pt]
+\texttt{BUSI\_WHU} & Baseline & \textbf{91.43$\pm$0.42} & \textbf{84.78$\pm$0.49} & 93.49$\pm$0.49 & \textbf{90.21$\pm$1.01} & \textbf{8.19$\pm$0.33} \\
+ & Ours (multi-partner) & 91.25$\pm$0.11 & 84.68$\pm$0.20 & \textbf{93.93$\pm$0.38} & 89.71$\pm$0.56 & 8.42$\pm$0.90 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source: BUSI\_WHU}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{BUSI\_WHU} & Baseline & 92.13$\pm$0.26 & 85.72$\pm$0.36 & 91.87$\pm$0.24 & \textbf{92.99$\pm$0.24} & 7.57$\pm$1.06 \\
+ & Ours (multi-partner) & \textbf{92.18$\pm$0.29} & \textbf{85.81$\pm$0.47} & \textbf{92.47$\pm$1.30} & 92.45$\pm$1.17 & \textbf{7.35$\pm$0.46} \\
+\addlinespace[3pt]
+\texttt{BUS\_UC} & Baseline & 93.65$\pm$0.09 & 88.21$\pm$0.16 & 91.84$\pm$0.38 & \textbf{95.81$\pm$0.43} & 9.95$\pm$0.83 \\
+ & Ours (multi-partner) & \textbf{93.84$\pm$0.21} & \textbf{88.52$\pm$0.35} & \textbf{92.58$\pm$0.52} & 95.36$\pm$0.38 & \textbf{9.53$\pm$1.22} \\
+\addlinespace[3pt]
+\texttt{BUSBRA} & Baseline & 91.13$\pm$0.36 & 84.18$\pm$0.53 & 88.63$\pm$0.59 & \textbf{94.75$\pm$0.14} & 9.75$\pm$1.30 \\
+ & Ours (multi-partner) & \textbf{91.66$\pm$0.39} & \textbf{84.99$\pm$0.54} & \textbf{89.88$\pm$0.96} & 94.33$\pm$1.00 & \textbf{9.41$\pm$1.15} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source: OTU}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{OTU} & Baseline & 93.08$\pm$0.27 & 87.56$\pm$0.40 & 92.94$\pm$0.23 & \textbf{93.77$\pm$0.50} & 8.30$\pm$0.38 \\
+ & Ours (multi-partner) & \textbf{93.12$\pm$0.05} & \textbf{87.66$\pm$0.07} & \textbf{93.23$\pm$0.75} & 93.58$\pm$0.78 & \textbf{8.09$\pm$0.50} \\
+\addlinespace[3pt]
+\texttt{OVATUS} & Baseline & 94.53$\pm$0.21 & 89.76$\pm$0.36 & 96.68$\pm$0.31 & 92.68$\pm$0.19 & 11.11$\pm$0.79 \\
+ & Ours (multi-partner) & \textbf{94.67$\pm$0.11} & \textbf{90.00$\pm$0.18} & \textbf{96.78$\pm$0.32} & \textbf{92.84$\pm$0.47} & \textbf{10.61$\pm$0.24} \\
+\addlinespace[3pt]
+\texttt{USOVA} & Baseline & \textbf{84.98$\pm$1.23} & \textbf{75.26$\pm$1.83} & 85.91$\pm$1.39 & \textbf{85.57$\pm$3.71} & \textbf{27.50$\pm$3.47} \\
+ & Ours (multi-partner) & 84.17$\pm$1.22 & 74.19$\pm$1.54 & \textbf{86.17$\pm$1.37} & 83.64$\pm$1.05 & 30.22$\pm$2.17 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source: OVATUS}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{OVATUS} & Baseline & 96.31$\pm$0.09 & 92.96$\pm$0.17 & \textbf{96.39$\pm$0.56} & 96.34$\pm$0.43 & 6.50$\pm$0.21 \\
+ & Ours (multi-partner) & \textbf{96.49$\pm$0.02} & \textbf{93.27$\pm$0.04} & 96.33$\pm$0.12 & \textbf{96.74$\pm$0.15} & \textbf{6.17$\pm$0.14} \\
+\addlinespace[3pt]
+\texttt{OTU} & Baseline & \textbf{90.50$\pm$0.13} & \textbf{83.75$\pm$0.17} & \textbf{90.08$\pm$0.34} & 91.91$\pm$0.36 & \textbf{11.71$\pm$0.77} \\
+ & Ours (multi-partner) & 90.37$\pm$0.15 & 83.52$\pm$0.21 & 88.46$\pm$0.62 & \textbf{93.42$\pm$0.43} & 13.16$\pm$0.93 \\
+\addlinespace[3pt]
+\texttt{USOVA} & Baseline & \textbf{82.74$\pm$1.27} & \textbf{72.05$\pm$1.89} & \textbf{86.84$\pm$1.46} & 80.51$\pm$2.98 & \textbf{35.17$\pm$4.99} \\
+ & Ours (multi-partner) & 82.45$\pm$0.32 & 71.57$\pm$0.41 & 84.38$\pm$1.44 & \textbf{82.07$\pm$1.65} & 35.77$\pm$1.01 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Source: USOVA}
+\begin{tabular}{llccccc}
+\toprule
+Target & Method & Dice & IoU & Prec. & Rec. & HD95$\downarrow$ \\
+\midrule
+\texttt{USOVA} & Baseline & \textbf{88.20$\pm$0.49} & \textbf{79.95$\pm$0.60} & \textbf{85.54$\pm$1.57} & 92.24$\pm$0.98 & \textbf{24.67$\pm$1.67} \\
+ & Ours (multi-partner) & 87.76$\pm$0.71 & 79.03$\pm$1.04 & 82.97$\pm$1.71 & \textbf{94.10$\pm$1.59} & 25.15$\pm$2.63 \\
+\addlinespace[3pt]
+\texttt{OTU} & Baseline & 83.64$\pm$1.15 & 72.80$\pm$1.53 & \textbf{84.90$\pm$1.26} & 83.95$\pm$1.01 & \textbf{18.63$\pm$0.81} \\
+ & Ours (multi-partner) & \textbf{84.19$\pm$0.94} & \textbf{73.65$\pm$1.23} & 83.61$\pm$1.01 & \textbf{86.41$\pm$2.26} & 19.10$\pm$2.94 \\
+\addlinespace[3pt]
+\texttt{OVATUS} & Baseline & 87.39$\pm$2.31 & 78.09$\pm$3.31 & \textbf{91.63$\pm$0.88} & 84.37$\pm$3.85 & 20.72$\pm$4.45 \\
+ & Ours (multi-partner) & \textbf{90.09$\pm$0.40} & \textbf{82.12$\pm$0.64} & 89.88$\pm$0.05 & \textbf{90.76$\pm$0.72} & \textbf{15.92$\pm$0.69} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

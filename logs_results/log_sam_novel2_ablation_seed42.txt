@@ -3346,3 +3346,839 @@ Epoch [5/100]
   Time: 00:03:51 | Avg: 00:03:54 | Elapsed: 00:19:34 | Remaining: 06:11:48
   Early stopping patience: 2/20
 Epoch [6/100]
+  Train Loss: 0.0797 | CE: 0.0388 | Dice: 0.0408
+  Val Loss: 0.2191 | Val Sup: 0.2191 | Best Val Loss: 0.1655
+  Dice: 91.98  IoU: 85.71  Prec: 95.31  Rec: 89.19  HD95: 21.93
+  Lr: 0.000500
+  Time: 00:03:45 | Avg: 00:03:53 | Elapsed: 00:23:19 | Remaining: 06:05:26
+  Early stopping patience: 3/20
+Epoch [7/100]
+  Train Loss: 0.0751 | CE: 0.0367 | Dice: 0.0384
+  Val Loss: 0.2323 | Val Sup: 0.2323 | Best Val Loss: 0.1655
+  Dice: 91.75  IoU: 85.39  Prec: 94.56  Rec: 89.40  HD95: 23.27
+  Lr: 0.000500
+  Time: 00:03:53 | Avg: 00:03:53 | Elapsed: 00:27:13 | Remaining: 06:01:35
+  Early stopping patience: 4/20
+Epoch [8/100]
+  Train Loss: 0.0726 | CE: 0.0355 | Dice: 0.0371
+  Val Loss: 0.2537 | Val Sup: 0.2537 | Best Val Loss: 0.1655
+  Dice: 91.60  IoU: 85.15  Prec: 94.55  Rec: 89.16  HD95: 23.45
+  Lr: 0.000500
+  Time: 00:03:53 | Avg: 00:03:53 | Elapsed: 00:31:06 | Remaining: 05:57:47
+  Early stopping patience: 5/20
+Epoch [9/100]
+  Train Loss: 0.0664 | CE: 0.0323 | Dice: 0.0341
+  Val Loss: 0.2307 | Val Sup: 0.2307 | Best Val Loss: 0.1655
+  Dice: 91.95  IoU: 85.71  Prec: 94.53  Rec: 89.78  HD95: 23.24
+  Lr: 0.000500
+  Time: 00:03:53 | Avg: 00:03:53 | Elapsed: 00:35:00 | Remaining: 05:53:54
+  Early stopping patience: 6/20
+Epoch [10/100]
+  Train Loss: 0.0696 | CE: 0.0333 | Dice: 0.0363
+  Val Loss: 0.2230 | Val Sup: 0.2230 | Best Val Loss: 0.1655
+  Dice: 92.43  IoU: 86.47  Prec: 94.28  Rec: 91.06  HD95: 21.59
+  Lr: 0.000500
+  Time: 00:03:53 | Avg: 00:03:53 | Elapsed: 00:38:53 | Remaining: 05:49:58
+  Early stopping patience: 7/20
+Epoch [11/100]
+  Train Loss: 0.0643 | CE: 0.0305 | Dice: 0.0338
+  Val Loss: 0.2474 | Val Sup: 0.2474 | Best Val Loss: 0.1655
+  Dice: 92.09  IoU: 85.99  Prec: 94.87  Rec: 89.71  HD95: 22.24
+  Lr: 0.000500
+  Time: 00:03:53 | Avg: 00:03:53 | Elapsed: 00:42:46 | Remaining: 05:46:06
+  Early stopping patience: 8/20
+Epoch [12/100]
+  Train Loss: 0.0659 | CE: 0.0310 | Dice: 0.0349
+  Val Loss: 0.2343 | Val Sup: 0.2343 | Best Val Loss: 0.1655
+  Dice: 92.15  IoU: 86.00  Prec: 94.97  Rec: 89.82  HD95: 22.14
+  Lr: 0.000500
+  Time: 00:03:53 | Avg: 00:03:53 | Elapsed: 00:46:40 | Remaining: 05:42:13
+  Early stopping patience: 9/20
+Epoch [13/100]
+  Train Loss: 0.0612 | CE: 0.0292 | Dice: 0.0320
+  Val Loss: 0.2497 | Val Sup: 0.2497 | Best Val Loss: 0.1655
+  Dice: 92.04  IoU: 85.87  Prec: 94.54  Rec: 89.96  HD95: 22.86
+  Lr: 0.000500
+  Time: 00:03:52 | Avg: 00:03:53 | Elapsed: 00:50:32 | Remaining: 05:38:16
+  Early stopping patience: 10/20
+Epoch [14/100]
+  Train Loss: 0.0565 | CE: 0.0273 | Dice: 0.0293
+  Val Loss: 0.2260 | Val Sup: 0.2260 | Best Val Loss: 0.1655
+  Dice: 92.63  IoU: 86.79  Prec: 94.97  Rec: 90.68  HD95: 23.31
+  Lr: 0.000500
+  Time: 00:03:53 | Avg: 00:03:53 | Elapsed: 00:54:26 | Remaining: 05:34:24
+  Early stopping patience: 11/20
+Epoch [15/100]
+  Train Loss: 0.0548 | CE: 0.0259 | Dice: 0.0288
+  Val Loss: 0.2546 | Val Sup: 0.2546 | Best Val Loss: 0.1655
+  Dice: 92.18  IoU: 86.09  Prec: 94.28  Rec: 90.45  HD95: 23.74
+  Lr: 0.000500
+  Time: 00:03:53 | Avg: 00:03:53 | Elapsed: 00:58:20 | Remaining: 05:30:35
+  Early stopping patience: 12/20
+Epoch [16/100]
+  Train Loss: 0.0554 | CE: 0.0264 | Dice: 0.0290
+  Val Loss: 0.2291 | Val Sup: 0.2291 | Best Val Loss: 0.1655
+  Dice: 91.95  IoU: 85.81  Prec: 94.66  Rec: 89.63  HD95: 22.24
+  Lr: 0.000500
+  Time: 00:03:53 | Avg: 00:03:53 | Elapsed: 01:02:14 | Remaining: 05:26:44
+  Early stopping patience: 13/20
+Epoch [17/100]
+  Train Loss: 0.0664 | CE: 0.0331 | Dice: 0.0332
+  Val Loss: 0.2943 | Val Sup: 0.2943 | Best Val Loss: 0.1655
+  Dice: 91.23  IoU: 84.69  Prec: 95.93  Rec: 87.61  HD95: 23.39
+  Lr: 0.000500
+  Time: 00:03:53 | Avg: 00:03:53 | Elapsed: 01:06:07 | Remaining: 05:22:50
+  Early stopping patience: 14/20
+Epoch [18/100]
+  Train Loss: 0.0563 | CE: 0.0270 | Dice: 0.0293
+  Val Loss: 0.2621 | Val Sup: 0.2621 | Best Val Loss: 0.1655
+  Dice: 91.96  IoU: 85.75  Prec: 95.20  Rec: 89.29  HD95: 22.94
+  Lr: 0.000500
+  Time: 00:03:54 | Avg: 00:03:53 | Elapsed: 01:10:01 | Remaining: 05:19:00
+  Early stopping patience: 15/20
+Epoch [19/100]
+  Train Loss: 0.0534 | CE: 0.0254 | Dice: 0.0280
+  Val Loss: 0.2696 | Val Sup: 0.2696 | Best Val Loss: 0.1655
+  Dice: 91.52  IoU: 85.07  Prec: 95.66  Rec: 88.05  HD95: 23.33
+  Lr: 0.000500
+  Time: 00:03:53 | Avg: 00:03:53 | Elapsed: 01:13:55 | Remaining: 05:15:09
+  Early stopping patience: 16/20
+Epoch [20/100]
+  Train Loss: 0.0505 | CE: 0.0236 | Dice: 0.0268
+  Val Loss: 0.2719 | Val Sup: 0.2719 | Best Val Loss: 0.1655
+  Dice: 92.04  IoU: 85.87  Prec: 95.57  Rec: 89.07  HD95: 23.71
+  Lr: 0.000500
+  Time: 00:03:54 | Avg: 00:03:53 | Elapsed: 01:17:50 | Remaining: 05:11:20
+  Early stopping patience: 17/20
+Epoch [21/100]
+  Train Loss: 0.0472 | CE: 0.0225 | Dice: 0.0247
+  Val Loss: 0.2865 | Val Sup: 0.2865 | Best Val Loss: 0.1655
+  Dice: 91.43  IoU: 84.93  Prec: 95.65  Rec: 87.90  HD95: 25.72
+  Lr: 0.000500
+  Time: 00:03:42 | Avg: 00:03:52 | Elapsed: 01:21:32 | Remaining: 05:06:44
+  Early stopping patience: 18/20
+Epoch [22/100]
+  Train Loss: 0.0509 | CE: 0.0245 | Dice: 0.0264
+  Val Loss: 0.2606 | Val Sup: 0.2606 | Best Val Loss: 0.1655
+  Dice: 92.20  IoU: 86.16  Prec: 95.12  Rec: 89.74  HD95: 23.53
+  Lr: 0.000500
+  Time: 00:03:46 | Avg: 00:03:52 | Elapsed: 01:25:18 | Remaining: 05:02:28
+  Early stopping patience: 19/20
+Epoch [23/100]
+  Train Loss: 0.0477 | CE: 0.0225 | Dice: 0.0252
+  Val Loss: 0.2319 | Val Sup: 0.2319 | Best Val Loss: 0.1655
+  Dice: 92.02  IoU: 85.83  Prec: 94.84  Rec: 89.66  HD95: 27.67
+  Lr: 0.000500
+  Time: 00:03:44 | Avg: 00:03:52 | Elapsed: 01:29:03 | Remaining: 04:58:10
+  Early stopping patience: 20/20
+  >>> Early stopping triggered after 20 epochs without improvement
+
+SAM-novel2 training complete. Best Val Loss: 0.1655
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 88.31 | IoU: 80.09 | Prec: 84.29 | Rec: 93.16 | HD95: 24.82
+  [TEST] sam_novel2_seed42_s_USOVA_t_USOVA_hyper_n24_k3_nomix | Dice: 88.31 | IoU: 80.09 | Prec: 84.29 | Rec: 93.16 | HD95: 24.82
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 84.67 | IoU: 74.33 | Prec: 82.90 | Rec: 88.08 | HD95: 16.98
+  [TEST] sam_novel2_seed42_s_USOVA_t_OTU_hyper_n24_k3_nomix | Dice: 84.67 | IoU: 74.33 | Prec: 82.90 | Rec: 88.08 | HD95: 16.98
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 90.55 | IoU: 82.88 | Prec: 90.65 | Rec: 90.89 | HD95: 15.05
+  [TEST] sam_novel2_seed42_s_USOVA_t_OVATUS_hyper_n24_k3_nomix | Dice: 90.55 | IoU: 82.88 | Prec: 90.65 | Rec: 90.89 | HD95: 15.05
+
+======================================================================
+CASE 003/003 [ovarian/OTU]: hyper_n24_k3_mix
+  fft_branch=True fa=True moe=True fusion=all
+  filter=gaussian/select bands=24 mix_amplitude=True
+  Source: OTU | Targets: OTU, OVATUS, USOVA
+  Weight file (per seed, overwritten): weights/sam_novel2/sam_novel2_seed42_s_OTU_t_all_hyper_n24_k3_mix_best.pth
+======================================================================
+  Params: 150.898M (trainable: 64.219M)
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source train: 850
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+Dataset: OTU | Source val: 150
+Epoch [1/100]
+  Train Loss: 0.4007 | CE: 0.1520 | Dice: 0.2487
+  Val Loss: 0.0969 | Val Sup: 0.0969 | Best Val Loss: 0.0969
+  Dice: 89.67  IoU: 82.03  Prec: 88.19  Rec: 92.38  HD95: 12.19
+  Lr: 0.000500
+  Time: 00:01:40 | Avg: 00:01:40 | Elapsed: 00:01:40 | Remaining: 02:45:13
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.0969
+  Early stopping patience: 0/20
+Epoch [2/100]
+  Train Loss: 0.1505 | CE: 0.0557 | Dice: 0.0947
+  Val Loss: 0.0802 | Val Sup: 0.0802 | Best Val Loss: 0.0802
+  Dice: 91.58  IoU: 85.17  Prec: 92.23  Rec: 91.97  HD95: 10.25
+  Lr: 0.000500
+  Time: 00:01:43 | Avg: 00:01:41 | Elapsed: 00:03:23 | Remaining: 02:46:03
+  >>> New Best Validation Loss | Previous: 0.0969 | Current : 0.0802
+  Early stopping patience: 0/20
+Epoch [3/100]
+  Train Loss: 0.1302 | CE: 0.0484 | Dice: 0.0818
+  Val Loss: 0.0735 | Val Sup: 0.0735 | Best Val Loss: 0.0735
+  Dice: 92.56  IoU: 86.78  Prec: 92.10  Rec: 93.88  HD95: 9.56
+  Lr: 0.000500
+  Time: 00:01:38 | Avg: 00:01:40 | Elapsed: 00:05:01 | Remaining: 02:42:28
+  >>> New Best Validation Loss | Previous: 0.0802 | Current : 0.0735
+  Early stopping patience: 0/20
+Epoch [4/100]
+  Train Loss: 0.1147 | CE: 0.0422 | Dice: 0.0725
+  Val Loss: 0.0747 | Val Sup: 0.0747 | Best Val Loss: 0.0735
+  Dice: 92.26  IoU: 86.35  Prec: 90.81  Rec: 94.82  HD95: 9.07
+  Lr: 0.000500
+  Time: 00:01:41 | Avg: 00:01:40 | Elapsed: 00:06:43 | Remaining: 02:41:19
+  Early stopping patience: 1/20
+Epoch [5/100]
+  Train Loss: 0.1088 | CE: 0.0397 | Dice: 0.0691
+  Val Loss: 0.0716 | Val Sup: 0.0716 | Best Val Loss: 0.0716
+  Dice: 92.83  IoU: 87.27  Prec: 93.75  Rec: 92.82  HD95: 8.99
+  Lr: 0.000500
+  Time: 00:01:41 | Avg: 00:01:40 | Elapsed: 00:08:24 | Remaining: 02:39:51
+  >>> New Best Validation Loss | Previous: 0.0735 | Current : 0.0716
+  Early stopping patience: 0/20
+Epoch [6/100]
+  Train Loss: 0.1013 | CE: 0.0369 | Dice: 0.0643
+  Val Loss: 0.0704 | Val Sup: 0.0704 | Best Val Loss: 0.0704
+  Dice: 92.67  IoU: 87.04  Prec: 94.91  Rec: 91.45  HD95: 8.82
+  Lr: 0.000500
+  Time: 00:01:42 | Avg: 00:01:41 | Elapsed: 00:10:06 | Remaining: 02:38:29
+  >>> New Best Validation Loss | Previous: 0.0716 | Current : 0.0704
+  Early stopping patience: 0/20
+Epoch [7/100]
+  Train Loss: 0.0935 | CE: 0.0340 | Dice: 0.0595
+  Val Loss: 0.0694 | Val Sup: 0.0694 | Best Val Loss: 0.0694
+  Dice: 92.88  IoU: 87.40  Prec: 95.02  Rec: 91.68  HD95: 8.69
+  Lr: 0.000500
+  Time: 00:01:41 | Avg: 00:01:41 | Elapsed: 00:11:48 | Remaining: 02:36:54
+  >>> New Best Validation Loss | Previous: 0.0704 | Current : 0.0694
+  Early stopping patience: 0/20
+Epoch [8/100]
+  Train Loss: 0.0881 | CE: 0.0322 | Dice: 0.0559
+  Val Loss: 0.0677 | Val Sup: 0.0677 | Best Val Loss: 0.0677
+  Dice: 93.30  IoU: 88.11  Prec: 93.22  Rec: 94.28  HD95: 8.38
+  Lr: 0.000500
+  Time: 00:01:39 | Avg: 00:01:41 | Elapsed: 00:13:28 | Remaining: 02:34:57
+  >>> New Best Validation Loss | Previous: 0.0694 | Current : 0.0677
+  Early stopping patience: 0/20
+Epoch [9/100]
+  Train Loss: 0.0841 | CE: 0.0303 | Dice: 0.0538
+  Val Loss: 0.0721 | Val Sup: 0.0721 | Best Val Loss: 0.0677
+  Dice: 92.84  IoU: 87.31  Prec: 96.01  Rec: 90.67  HD95: 8.73
+  Lr: 0.000500
+  Time: 00:01:42 | Avg: 00:01:41 | Elapsed: 00:15:10 | Remaining: 02:33:26
+  Early stopping patience: 1/20
+Epoch [10/100]
+  Train Loss: 0.0803 | CE: 0.0293 | Dice: 0.0510
+  Val Loss: 0.0696 | Val Sup: 0.0696 | Best Val Loss: 0.0677
+  Dice: 93.13  IoU: 87.80  Prec: 93.19  Rec: 93.96  HD95: 8.82
+  Lr: 0.000500
+  Time: 00:01:39 | Avg: 00:01:41 | Elapsed: 00:16:50 | Remaining: 02:31:30
+  Early stopping patience: 2/20
+Epoch [11/100]
+  Train Loss: 0.0789 | CE: 0.0289 | Dice: 0.0500
+  Val Loss: 0.0707 | Val Sup: 0.0707 | Best Val Loss: 0.0677
+  Dice: 93.19  IoU: 87.93  Prec: 94.32  Rec: 92.99  HD95: 8.29
+  Lr: 0.000500
+  Time: 00:01:41 | Avg: 00:01:41 | Elapsed: 00:18:31 | Remaining: 02:29:51
+  Early stopping patience: 3/20
+Epoch [12/100]
+  Train Loss: 0.0746 | CE: 0.0270 | Dice: 0.0476
+  Val Loss: 0.0696 | Val Sup: 0.0696 | Best Val Loss: 0.0677
+  Dice: 93.23  IoU: 88.01  Prec: 94.51  Rec: 92.89  HD95: 8.06
+  Lr: 0.000500
+  Time: 00:01:30 | Avg: 00:01:40 | Elapsed: 00:20:01 | Remaining: 02:26:50
+  Early stopping patience: 4/20
+Epoch [13/100]
+  Train Loss: 0.0680 | CE: 0.0248 | Dice: 0.0432
+  Val Loss: 0.0699 | Val Sup: 0.0699 | Best Val Loss: 0.0677
+  Dice: 93.16  IoU: 87.88  Prec: 92.37  Rec: 94.89  HD95: 8.59
+  Lr: 0.000500
+  Time: 00:01:36 | Avg: 00:01:39 | Elapsed: 00:21:37 | Remaining: 02:24:44
+  Early stopping patience: 5/20
+Epoch [14/100]
+  Train Loss: 0.0677 | CE: 0.0246 | Dice: 0.0432
+  Val Loss: 0.0715 | Val Sup: 0.0715 | Best Val Loss: 0.0677
+  Dice: 93.06  IoU: 87.72  Prec: 93.10  Rec: 93.91  HD95: 8.95
+  Lr: 0.000500
+  Time: 00:01:36 | Avg: 00:01:39 | Elapsed: 00:23:13 | Remaining: 02:22:41
+  Early stopping patience: 6/20
+Epoch [15/100]
+  Train Loss: 0.0641 | CE: 0.0232 | Dice: 0.0409
+  Val Loss: 0.0691 | Val Sup: 0.0691 | Best Val Loss: 0.0677
+  Dice: 93.32  IoU: 88.14  Prec: 93.16  Rec: 94.34  HD95: 8.02
+  Lr: 0.000500
+  Time: 00:01:35 | Avg: 00:01:39 | Elapsed: 00:24:49 | Remaining: 02:20:40
+  Early stopping patience: 7/20
+Epoch [16/100]
+  Train Loss: 0.0618 | CE: 0.0223 | Dice: 0.0395
+  Val Loss: 0.0721 | Val Sup: 0.0721 | Best Val Loss: 0.0677
+  Dice: 93.30  IoU: 88.12  Prec: 94.04  Rec: 93.43  HD95: 7.92
+  Lr: 0.000500
+  Time: 00:01:37 | Avg: 00:01:39 | Elapsed: 00:26:26 | Remaining: 02:18:50
+  Early stopping patience: 8/20
+Epoch [17/100]
+  Train Loss: 0.0602 | CE: 0.0216 | Dice: 0.0385
+  Val Loss: 0.0726 | Val Sup: 0.0726 | Best Val Loss: 0.0677
+  Dice: 93.02  IoU: 87.69  Prec: 94.40  Rec: 92.59  HD95: 8.82
+  Lr: 0.000500
+  Time: 00:01:35 | Avg: 00:01:38 | Elapsed: 00:28:01 | Remaining: 02:16:51
+  Early stopping patience: 9/20
+Epoch [18/100]
+  Train Loss: 0.0589 | CE: 0.0213 | Dice: 0.0376
+  Val Loss: 0.0753 | Val Sup: 0.0753 | Best Val Loss: 0.0677
+  Dice: 93.14  IoU: 87.86  Prec: 94.44  Rec: 92.74  HD95: 8.42
+  Lr: 0.000500
+  Time: 00:01:35 | Avg: 00:01:38 | Elapsed: 00:29:37 | Remaining: 02:14:58
+  Early stopping patience: 10/20
+Epoch [19/100]
+  Train Loss: 0.0589 | CE: 0.0215 | Dice: 0.0374
+  Val Loss: 0.0716 | Val Sup: 0.0716 | Best Val Loss: 0.0677
+  Dice: 93.26  IoU: 88.06  Prec: 93.65  Rec: 93.75  HD95: 9.56
+  Lr: 0.000500
+  Time: 00:01:36 | Avg: 00:01:38 | Elapsed: 00:31:14 | Remaining: 02:13:09
+  Early stopping patience: 11/20
+Epoch [20/100]
+  Train Loss: 0.0590 | CE: 0.0214 | Dice: 0.0376
+  Val Loss: 0.0734 | Val Sup: 0.0734 | Best Val Loss: 0.0677
+  Dice: 93.13  IoU: 87.85  Prec: 95.12  Rec: 92.11  HD95: 8.30
+  Lr: 0.000500
+  Time: 00:01:35 | Avg: 00:01:38 | Elapsed: 00:32:49 | Remaining: 02:11:18
+  Early stopping patience: 12/20
+Epoch [21/100]
+  Train Loss: 0.0549 | CE: 0.0196 | Dice: 0.0353
+  Val Loss: 0.0706 | Val Sup: 0.0706 | Best Val Loss: 0.0677
+  Dice: 93.27  IoU: 88.10  Prec: 94.07  Rec: 93.39  HD95: 8.28
+  Lr: 0.000500
+  Time: 00:01:37 | Avg: 00:01:38 | Elapsed: 00:34:26 | Remaining: 02:09:34
+  Early stopping patience: 13/20
+Epoch [22/100]
+  Train Loss: 0.0506 | CE: 0.0182 | Dice: 0.0324
+  Val Loss: 0.0762 | Val Sup: 0.0762 | Best Val Loss: 0.0677
+  Dice: 93.08  IoU: 87.76  Prec: 94.91  Rec: 92.20  HD95: 8.19
+  Lr: 0.000500
+  Time: 00:01:35 | Avg: 00:01:38 | Elapsed: 00:36:02 | Remaining: 02:07:46
+  Early stopping patience: 14/20
+Epoch [23/100]
+  Train Loss: 0.0502 | CE: 0.0181 | Dice: 0.0321
+  Val Loss: 0.0710 | Val Sup: 0.0710 | Best Val Loss: 0.0677
+  Dice: 93.32  IoU: 88.16  Prec: 93.31  Rec: 94.21  HD95: 9.59
+  Lr: 0.000500
+  Time: 00:01:33 | Avg: 00:01:38 | Elapsed: 00:37:35 | Remaining: 02:05:50
+  Early stopping patience: 15/20
+Epoch [24/100]
+  Train Loss: 0.0486 | CE: 0.0176 | Dice: 0.0310
+  Val Loss: 0.0762 | Val Sup: 0.0762 | Best Val Loss: 0.0677
+  Dice: 93.08  IoU: 87.78  Prec: 95.38  Rec: 91.78  HD95: 7.95
+  Lr: 0.000500
+  Time: 00:01:34 | Avg: 00:01:37 | Elapsed: 00:39:09 | Remaining: 02:04:01
+  Early stopping patience: 16/20
+Epoch [25/100]
+  Train Loss: 0.0470 | CE: 0.0170 | Dice: 0.0300
+  Val Loss: 0.0730 | Val Sup: 0.0730 | Best Val Loss: 0.0677
+  Dice: 93.41  IoU: 88.31  Prec: 94.10  Rec: 93.59  HD95: 8.20
+  Lr: 0.000500
+  Time: 00:01:38 | Avg: 00:01:37 | Elapsed: 00:40:47 | Remaining: 02:02:23
+  Early stopping patience: 17/20
+Epoch [26/100]
+  Train Loss: 0.0457 | CE: 0.0165 | Dice: 0.0292
+  Val Loss: 0.0744 | Val Sup: 0.0744 | Best Val Loss: 0.0677
+  Dice: 93.17  IoU: 87.94  Prec: 94.65  Rec: 92.63  HD95: 8.80
+  Lr: 0.000500
+  Time: 00:01:36 | Avg: 00:01:37 | Elapsed: 00:42:24 | Remaining: 02:00:42
+  Early stopping patience: 18/20
+Epoch [27/100]
+  Train Loss: 0.0459 | CE: 0.0167 | Dice: 0.0292
+  Val Loss: 0.0711 | Val Sup: 0.0711 | Best Val Loss: 0.0677
+  Dice: 93.42  IoU: 88.35  Prec: 93.92  Rec: 93.77  HD95: 7.99
+  Lr: 0.000500
+  Time: 00:01:35 | Avg: 00:01:37 | Elapsed: 00:44:00 | Remaining: 01:58:58
+  Early stopping patience: 19/20
+Epoch [28/100]
+  Train Loss: 0.0454 | CE: 0.0164 | Dice: 0.0289
+  Val Loss: 0.0736 | Val Sup: 0.0736 | Best Val Loss: 0.0677
+  Dice: 93.23  IoU: 88.01  Prec: 94.02  Rec: 93.31  HD95: 8.92
+  Lr: 0.000500
+  Time: 00:01:37 | Avg: 00:01:37 | Elapsed: 00:45:38 | Remaining: 01:57:20
+  Early stopping patience: 20/20
+  >>> Early stopping triggered after 20 epochs without improvement
+
+SAM-novel2 training complete. Best Val Loss: 0.0677
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 93.08 | IoU: 87.63 | Prec: 93.03 | Rec: 93.79 | HD95: 8.09
+  [TEST] sam_novel2_seed42_s_OTU_t_OTU_hyper_n24_k3_mix | Dice: 93.08 | IoU: 87.63 | Prec: 93.03 | Rec: 93.79 | HD95: 8.09
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 94.26 | IoU: 89.28 | Prec: 97.10 | Rec: 91.81 | HD95: 11.39
+  [TEST] sam_novel2_seed42_s_OTU_t_OVATUS_hyper_n24_k3_mix | Dice: 94.26 | IoU: 89.28 | Prec: 97.10 | Rec: 91.81 | HD95: 11.39
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 83.75 | IoU: 73.49 | Prec: 87.98 | Rec: 81.27 | HD95: 32.10
+  [TEST] sam_novel2_seed42_s_OTU_t_USOVA_hyper_n24_k3_mix | Dice: 83.75 | IoU: 73.49 | Prec: 87.98 | Rec: 81.27 | HD95: 32.10
+
+======================================================================
+CASE 003/003 [ovarian/OVATUS]: hyper_n24_k3_mix
+  fft_branch=True fa=True moe=True fusion=all
+  filter=gaussian/select bands=24 mix_amplitude=True
+  Source: OVATUS | Targets: OVATUS, OTU, USOVA
+  Weight file (per seed, overwritten): weights/sam_novel2/sam_novel2_seed42_s_OVATUS_t_all_hyper_n24_k3_mix_best.pth
+======================================================================
+  Params: 150.898M (trainable: 64.219M)
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source train: 899
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+Dataset: OVATUS | Source val: 113
+Epoch [1/100]
+  Train Loss: 0.4001 | CE: 0.1924 | Dice: 0.2077
+  Val Loss: 0.0758 | Val Sup: 0.0758 | Best Val Loss: 0.0758
+  Dice: 93.53  IoU: 88.21  Prec: 92.73  Rec: 94.77  HD95: 11.34
+  Lr: 0.000500
+  Time: 00:01:43 | Avg: 00:01:43 | Elapsed: 00:01:43 | Remaining: 02:50:20
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.0758
+  Early stopping patience: 0/20
+Epoch [2/100]
+  Train Loss: 0.1363 | CE: 0.0665 | Dice: 0.0698
+  Val Loss: 0.0643 | Val Sup: 0.0643 | Best Val Loss: 0.0643
+  Dice: 94.42  IoU: 89.76  Prec: 95.55  Rec: 93.62  HD95: 9.11
+  Lr: 0.000500
+  Time: 00:01:41 | Avg: 00:01:42 | Elapsed: 00:03:24 | Remaining: 02:46:57
+  >>> New Best Validation Loss | Previous: 0.0758 | Current : 0.0643
+  Early stopping patience: 0/20
+Epoch [3/100]
+  Train Loss: 0.1123 | CE: 0.0539 | Dice: 0.0584
+  Val Loss: 0.0640 | Val Sup: 0.0640 | Best Val Loss: 0.0640
+  Dice: 94.62  IoU: 90.17  Prec: 93.55  Rec: 96.12  HD95: 9.46
+  Lr: 0.000500
+  Time: 00:01:40 | Avg: 00:01:41 | Elapsed: 00:05:04 | Remaining: 02:44:13
+  >>> New Best Validation Loss | Previous: 0.0643 | Current : 0.0640
+  Early stopping patience: 0/20
+Epoch [4/100]
+  Train Loss: 0.1025 | CE: 0.0492 | Dice: 0.0533
+  Val Loss: 0.0553 | Val Sup: 0.0553 | Best Val Loss: 0.0553
+  Dice: 95.14  IoU: 91.05  Prec: 96.51  Rec: 94.10  HD95: 8.51
+  Lr: 0.000500
+  Time: 00:01:40 | Avg: 00:01:41 | Elapsed: 00:06:45 | Remaining: 02:42:09
+  >>> New Best Validation Loss | Previous: 0.0640 | Current : 0.0553
+  Early stopping patience: 0/20
+Epoch [5/100]
+  Train Loss: 0.0936 | CE: 0.0446 | Dice: 0.0491
+  Val Loss: 0.0536 | Val Sup: 0.0536 | Best Val Loss: 0.0536
+  Dice: 95.31  IoU: 91.39  Prec: 95.84  Rec: 95.16  HD95: 7.82
+  Lr: 0.000500
+  Time: 00:01:41 | Avg: 00:01:41 | Elapsed: 00:08:27 | Remaining: 02:40:37
+  >>> New Best Validation Loss | Previous: 0.0553 | Current : 0.0536
+  Early stopping patience: 0/20
+Epoch [6/100]
+  Train Loss: 0.0851 | CE: 0.0407 | Dice: 0.0444
+  Val Loss: 0.0520 | Val Sup: 0.0520 | Best Val Loss: 0.0520
+  Dice: 95.48  IoU: 91.67  Prec: 94.93  Rec: 96.39  HD95: 8.72
+  Lr: 0.000500
+  Time: 00:01:41 | Avg: 00:01:41 | Elapsed: 00:10:08 | Remaining: 02:38:57
+  >>> New Best Validation Loss | Previous: 0.0536 | Current : 0.0520
+  Early stopping patience: 0/20
+Epoch [7/100]
+  Train Loss: 0.0786 | CE: 0.0375 | Dice: 0.0411
+  Val Loss: 0.0507 | Val Sup: 0.0507 | Best Val Loss: 0.0507
+  Dice: 95.61  IoU: 91.93  Prec: 96.29  Rec: 95.26  HD95: 7.51
+  Lr: 0.000500
+  Time: 00:01:42 | Avg: 00:01:41 | Elapsed: 00:11:51 | Remaining: 02:37:34
+  >>> New Best Validation Loss | Previous: 0.0520 | Current : 0.0507
+  Early stopping patience: 0/20
+Epoch [8/100]
+  Train Loss: 0.0752 | CE: 0.0355 | Dice: 0.0397
+  Val Loss: 0.0498 | Val Sup: 0.0498 | Best Val Loss: 0.0498
+  Dice: 95.72  IoU: 92.06  Prec: 95.52  Rec: 96.19  HD95: 7.25
+  Lr: 0.000500
+  Time: 00:01:39 | Avg: 00:01:41 | Elapsed: 00:13:31 | Remaining: 02:35:32
+  >>> New Best Validation Loss | Previous: 0.0507 | Current : 0.0498
+  Early stopping patience: 0/20
+Epoch [9/100]
+  Train Loss: 0.0736 | CE: 0.0352 | Dice: 0.0384
+  Val Loss: 0.0507 | Val Sup: 0.0507 | Best Val Loss: 0.0498
+  Dice: 95.60  IoU: 91.86  Prec: 95.86  Rec: 95.61  HD95: 7.60
+  Lr: 0.000500
+  Time: 00:01:42 | Avg: 00:01:41 | Elapsed: 00:15:13 | Remaining: 02:33:57
+  Early stopping patience: 1/20
+Epoch [10/100]
+  Train Loss: 0.0716 | CE: 0.0340 | Dice: 0.0375
+  Val Loss: 0.0499 | Val Sup: 0.0499 | Best Val Loss: 0.0498
+  Dice: 95.72  IoU: 92.11  Prec: 96.28  Rec: 95.50  HD95: 7.72
+  Lr: 0.000500
+  Time: 00:01:42 | Avg: 00:01:41 | Elapsed: 00:16:56 | Remaining: 02:32:25
+  Early stopping patience: 2/20
+Epoch [11/100]
+  Train Loss: 0.0659 | CE: 0.0312 | Dice: 0.0346
+  Val Loss: 0.0504 | Val Sup: 0.0504 | Best Val Loss: 0.0498
+  Dice: 95.66  IoU: 91.96  Prec: 96.80  Rec: 94.80  HD95: 7.15
+  Lr: 0.000500
+  Time: 00:01:39 | Avg: 00:01:41 | Elapsed: 00:18:36 | Remaining: 02:30:30
+  Early stopping patience: 3/20
+Epoch [12/100]
+  Train Loss: 0.0618 | CE: 0.0294 | Dice: 0.0323
+  Val Loss: 0.0536 | Val Sup: 0.0536 | Best Val Loss: 0.0498
+  Dice: 95.59  IoU: 91.83  Prec: 96.39  Rec: 95.08  HD95: 7.52
+  Lr: 0.000500
+  Time: 00:01:38 | Avg: 00:01:41 | Elapsed: 00:20:14 | Remaining: 02:28:27
+  Early stopping patience: 4/20
+Epoch [13/100]
+  Train Loss: 0.0610 | CE: 0.0291 | Dice: 0.0319
+  Val Loss: 0.0511 | Val Sup: 0.0511 | Best Val Loss: 0.0498
+  Dice: 95.78  IoU: 92.23  Prec: 96.19  Rec: 95.72  HD95: 7.26
+  Lr: 0.000500
+  Time: 00:01:38 | Avg: 00:01:40 | Elapsed: 00:21:52 | Remaining: 02:26:25
+  Early stopping patience: 5/20
+Epoch [14/100]
+  Train Loss: 0.0575 | CE: 0.0274 | Dice: 0.0301
+  Val Loss: 0.0510 | Val Sup: 0.0510 | Best Val Loss: 0.0498
+  Dice: 95.84  IoU: 92.34  Prec: 96.23  Rec: 95.78  HD95: 6.97
+  Lr: 0.000500
+  Time: 00:01:39 | Avg: 00:01:40 | Elapsed: 00:23:32 | Remaining: 02:24:37
+  Early stopping patience: 6/20
+Epoch [15/100]
+  Train Loss: 0.0556 | CE: 0.0264 | Dice: 0.0292
+  Val Loss: 0.0487 | Val Sup: 0.0487 | Best Val Loss: 0.0487
+  Dice: 95.80  IoU: 92.25  Prec: 96.74  Rec: 95.18  HD95: 7.05
+  Lr: 0.000500
+  Time: 00:01:39 | Avg: 00:01:40 | Elapsed: 00:25:12 | Remaining: 02:22:49
+  >>> New Best Validation Loss | Previous: 0.0498 | Current : 0.0487
+  Early stopping patience: 0/20
+Epoch [16/100]
+  Train Loss: 0.0548 | CE: 0.0260 | Dice: 0.0288
+  Val Loss: 0.0521 | Val Sup: 0.0521 | Best Val Loss: 0.0487
+  Dice: 95.77  IoU: 92.22  Prec: 95.89  Rec: 95.97  HD95: 7.09
+  Lr: 0.000500
+  Time: 00:01:39 | Avg: 00:01:40 | Elapsed: 00:26:52 | Remaining: 02:21:03
+  Early stopping patience: 1/20
+Epoch [17/100]
+  Train Loss: 0.0518 | CE: 0.0247 | Dice: 0.0272
+  Val Loss: 0.0516 | Val Sup: 0.0516 | Best Val Loss: 0.0487
+  Dice: 95.88  IoU: 92.40  Prec: 95.94  Rec: 96.13  HD95: 7.15
+  Lr: 0.000500
+  Time: 00:01:40 | Avg: 00:01:40 | Elapsed: 00:28:32 | Remaining: 02:19:23
+  Early stopping patience: 2/20
+Epoch [18/100]
+  Train Loss: 0.0508 | CE: 0.0244 | Dice: 0.0264
+  Val Loss: 0.0506 | Val Sup: 0.0506 | Best Val Loss: 0.0487
+  Dice: 95.90  IoU: 92.43  Prec: 95.75  Rec: 96.31  HD95: 7.15
+  Lr: 0.000500
+  Time: 00:01:40 | Avg: 00:01:40 | Elapsed: 00:30:13 | Remaining: 02:17:42
+  Early stopping patience: 3/20
+Epoch [19/100]
+  Train Loss: 0.0498 | CE: 0.0239 | Dice: 0.0259
+  Val Loss: 0.0518 | Val Sup: 0.0518 | Best Val Loss: 0.0487
+  Dice: 95.86  IoU: 92.36  Prec: 95.37  Rec: 96.66  HD95: 7.28
+  Lr: 0.000500
+  Time: 00:01:40 | Avg: 00:01:40 | Elapsed: 00:31:54 | Remaining: 02:16:02
+  Early stopping patience: 4/20
+Epoch [20/100]
+  Train Loss: 0.0488 | CE: 0.0232 | Dice: 0.0255
+  Val Loss: 0.0530 | Val Sup: 0.0530 | Best Val Loss: 0.0487
+  Dice: 95.81  IoU: 92.28  Prec: 96.04  Rec: 95.86  HD95: 7.35
+  Lr: 0.000500
+  Time: 00:01:39 | Avg: 00:01:40 | Elapsed: 00:33:34 | Remaining: 02:14:16
+  Early stopping patience: 5/20
+Epoch [21/100]
+  Train Loss: 0.0475 | CE: 0.0227 | Dice: 0.0248
+  Val Loss: 0.0543 | Val Sup: 0.0543 | Best Val Loss: 0.0487
+  Dice: 95.66  IoU: 92.00  Prec: 97.01  Rec: 94.61  HD95: 7.56
+  Lr: 0.000500
+  Time: 00:01:40 | Avg: 00:01:40 | Elapsed: 00:35:15 | Remaining: 02:12:36
+  Early stopping patience: 6/20
+Epoch [22/100]
+  Train Loss: 0.0466 | CE: 0.0223 | Dice: 0.0243
+  Val Loss: 0.0523 | Val Sup: 0.0523 | Best Val Loss: 0.0487
+  Dice: 95.95  IoU: 92.53  Prec: 96.28  Rec: 95.90  HD95: 6.85
+  Lr: 0.000500
+  Time: 00:01:39 | Avg: 00:01:40 | Elapsed: 00:36:54 | Remaining: 02:10:51
+  Early stopping patience: 7/20
+Epoch [23/100]
+  Train Loss: 0.0442 | CE: 0.0212 | Dice: 0.0230
+  Val Loss: 0.0540 | Val Sup: 0.0540 | Best Val Loss: 0.0487
+  Dice: 95.85  IoU: 92.34  Prec: 96.62  Rec: 95.41  HD95: 7.10
+  Lr: 0.000500
+  Time: 00:01:40 | Avg: 00:01:40 | Elapsed: 00:38:35 | Remaining: 02:09:12
+  Early stopping patience: 8/20
+Epoch [24/100]
+  Train Loss: 0.0444 | CE: 0.0213 | Dice: 0.0231
+  Val Loss: 0.0522 | Val Sup: 0.0522 | Best Val Loss: 0.0487
+  Dice: 95.90  IoU: 92.44  Prec: 96.74  Rec: 95.36  HD95: 6.91
+  Lr: 0.000500
+  Time: 00:01:40 | Avg: 00:01:40 | Elapsed: 00:40:16 | Remaining: 02:07:31
+  Early stopping patience: 9/20
+Epoch [25/100]
+  Train Loss: 0.0417 | CE: 0.0200 | Dice: 0.0217
+  Val Loss: 0.0560 | Val Sup: 0.0560 | Best Val Loss: 0.0487
+  Dice: 95.84  IoU: 92.33  Prec: 96.44  Rec: 95.59  HD95: 7.09
+  Lr: 0.000500
+  Time: 00:01:42 | Avg: 00:01:40 | Elapsed: 00:41:58 | Remaining: 02:05:56
+  Early stopping patience: 10/20
+Epoch [26/100]
+  Train Loss: 0.0412 | CE: 0.0197 | Dice: 0.0214
+  Val Loss: 0.0544 | Val Sup: 0.0544 | Best Val Loss: 0.0487
+  Dice: 95.88  IoU: 92.40  Prec: 95.81  Rec: 96.27  HD95: 7.08
+  Lr: 0.000500
+  Time: 00:01:40 | Avg: 00:01:40 | Elapsed: 00:43:39 | Remaining: 02:04:16
+  Early stopping patience: 11/20
+Epoch [27/100]
+  Train Loss: 0.0439 | CE: 0.0208 | Dice: 0.0231
+  Val Loss: 0.0537 | Val Sup: 0.0537 | Best Val Loss: 0.0487
+  Dice: 95.85  IoU: 92.36  Prec: 96.25  Rec: 95.75  HD95: 6.95
+  Lr: 0.000500
+  Time: 00:01:42 | Avg: 00:01:40 | Elapsed: 00:45:21 | Remaining: 02:02:39
+  Early stopping patience: 12/20
+Epoch [28/100]
+  Train Loss: 0.0431 | CE: 0.0205 | Dice: 0.0226
+  Val Loss: 0.0532 | Val Sup: 0.0532 | Best Val Loss: 0.0487
+  Dice: 95.92  IoU: 92.48  Prec: 96.29  Rec: 95.86  HD95: 6.89
+  Lr: 0.000500
+  Time: 00:01:39 | Avg: 00:01:40 | Elapsed: 00:47:01 | Remaining: 02:00:55
+  Early stopping patience: 13/20
+Epoch [29/100]
+  Train Loss: 0.0419 | CE: 0.0198 | Dice: 0.0221
+  Val Loss: 0.0554 | Val Sup: 0.0554 | Best Val Loss: 0.0487
+  Dice: 95.93  IoU: 92.49  Prec: 96.28  Rec: 95.89  HD95: 6.84
+  Lr: 0.000500
+  Time: 00:01:40 | Avg: 00:01:40 | Elapsed: 00:48:42 | Remaining: 01:59:13
+  Early stopping patience: 14/20
+Epoch [30/100]
+  Train Loss: 0.0410 | CE: 0.0192 | Dice: 0.0218
+  Val Loss: 0.0583 | Val Sup: 0.0583 | Best Val Loss: 0.0487
+  Dice: 95.77  IoU: 92.18  Prec: 96.43  Rec: 95.41  HD95: 7.17
+  Lr: 0.000500
+  Time: 00:01:40 | Avg: 00:01:40 | Elapsed: 00:50:22 | Remaining: 01:57:31
+  Early stopping patience: 15/20
+Epoch [31/100]
+  Train Loss: 0.0402 | CE: 0.0188 | Dice: 0.0213
+  Val Loss: 0.0533 | Val Sup: 0.0533 | Best Val Loss: 0.0487
+  Dice: 95.77  IoU: 92.18  Prec: 95.81  Rec: 96.06  HD95: 7.40
+  Lr: 0.000500
+  Time: 00:01:37 | Avg: 00:01:40 | Elapsed: 00:51:59 | Remaining: 01:55:44
+  Early stopping patience: 16/20
+Epoch [32/100]
+  Train Loss: 0.0739 | CE: 0.0366 | Dice: 0.0374
+  Val Loss: 0.0661 | Val Sup: 0.0661 | Best Val Loss: 0.0487
+  Dice: 94.41  IoU: 89.81  Prec: 96.07  Rec: 93.20  HD95: 9.53
+  Lr: 0.000500
+  Time: 00:01:38 | Avg: 00:01:40 | Elapsed: 00:53:38 | Remaining: 01:53:59
+  Early stopping patience: 17/20
+Epoch [33/100]
+  Train Loss: 0.0589 | CE: 0.0276 | Dice: 0.0313
+  Val Loss: 0.0568 | Val Sup: 0.0568 | Best Val Loss: 0.0487
+  Dice: 95.42  IoU: 91.53  Prec: 96.72  Rec: 94.37  HD95: 8.84
+  Lr: 0.000500
+  Time: 00:01:45 | Avg: 00:01:40 | Elapsed: 00:55:24 | Remaining: 01:52:30
+  Early stopping patience: 18/20
+Epoch [34/100]
+  Train Loss: 0.0430 | CE: 0.0204 | Dice: 0.0226
+  Val Loss: 0.0549 | Val Sup: 0.0549 | Best Val Loss: 0.0487
+  Dice: 95.97  IoU: 92.55  Prec: 96.02  Rec: 96.23  HD95: 7.46
+  Lr: 0.000500
+  Time: 00:01:42 | Avg: 00:01:40 | Elapsed: 00:57:07 | Remaining: 01:50:53
+  Early stopping patience: 19/20
+Epoch [35/100]
+  Train Loss: 0.0381 | CE: 0.0182 | Dice: 0.0200
+  Val Loss: 0.0540 | Val Sup: 0.0540 | Best Val Loss: 0.0487
+  Dice: 95.97  IoU: 92.49  Prec: 96.54  Rec: 95.65  HD95: 7.31
+  Lr: 0.000500
+  Time: 00:01:46 | Avg: 00:01:40 | Elapsed: 00:58:53 | Remaining: 01:49:22
+  Early stopping patience: 20/20
+  >>> Early stopping triggered after 20 epochs without improvement
+
+SAM-novel2 training complete. Best Val Loss: 0.0487
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 96.49 | IoU: 93.27 | Prec: 97.36 | Rec: 95.69 | HD95: 6.21
+  [TEST] sam_novel2_seed42_s_OVATUS_t_OVATUS_hyper_n24_k3_mix | Dice: 96.49 | IoU: 93.27 | Prec: 97.36 | Rec: 95.69 | HD95: 6.21
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 90.79 | IoU: 84.09 | Prec: 90.72 | Rec: 91.71 | HD95: 12.15
+  [TEST] sam_novel2_seed42_s_OVATUS_t_OTU_hyper_n24_k3_mix | Dice: 90.79 | IoU: 84.09 | Prec: 90.72 | Rec: 91.71 | HD95: 12.15
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 81.66 | IoU: 70.37 | Prec: 87.94 | Rec: 77.28 | HD95: 36.67
+  [TEST] sam_novel2_seed42_s_OVATUS_t_USOVA_hyper_n24_k3_mix | Dice: 81.66 | IoU: 70.37 | Prec: 87.94 | Rec: 77.28 | HD95: 36.67
+
+======================================================================
+CASE 003/003 [ovarian/USOVA]: hyper_n24_k3_mix
+  fft_branch=True fa=True moe=True fusion=all
+  filter=gaussian/select bands=24 mix_amplitude=True
+  Source: USOVA | Targets: USOVA, OTU, OVATUS
+  Weight file (per seed, overwritten): weights/sam_novel2/sam_novel2_seed42_s_USOVA_t_all_hyper_n24_k3_mix_best.pth
+======================================================================
+  Params: 150.898M (trainable: 64.219M)
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source train: 2168
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+Dataset: USOVA | Source val: 356
+Epoch [1/100]
+  Train Loss: 0.3114 | CE: 0.1710 | Dice: 0.1404
+  Val Loss: 0.1913 | Val Sup: 0.1913 | Best Val Loss: 0.1913
+  Dice: 89.72  IoU: 82.12  Prec: 95.45  Rec: 85.44  HD95: 23.89
+  Lr: 0.000500
+  Time: 00:03:59 | Avg: 00:03:59 | Elapsed: 00:03:59 | Remaining: 06:34:31
+  >>> New Best Validation Loss | Previous: N/A | Current : 0.1913
+  Early stopping patience: 0/20
+Epoch [2/100]
+  Train Loss: 0.1520 | CE: 0.0795 | Dice: 0.0726
+  Val Loss: 0.1840 | Val Sup: 0.1840 | Best Val Loss: 0.1840
+  Dice: 91.28  IoU: 84.63  Prec: 94.89  Rec: 88.35  HD95: 22.46
+  Lr: 0.000500
+  Time: 00:03:58 | Avg: 00:03:58 | Elapsed: 00:07:57 | Remaining: 06:29:45
+  >>> New Best Validation Loss | Previous: 0.1913 | Current : 0.1840
+  Early stopping patience: 0/20
+Epoch [3/100]
+  Train Loss: 0.1180 | CE: 0.0602 | Dice: 0.0578
+  Val Loss: 0.2025 | Val Sup: 0.2025 | Best Val Loss: 0.1840
+  Dice: 91.39  IoU: 84.74  Prec: 96.68  Rec: 87.03  HD95: 20.80
+  Lr: 0.000500
+  Time: 00:03:59 | Avg: 00:03:58 | Elapsed: 00:11:56 | Remaining: 06:26:16
+  Early stopping patience: 1/20
+Epoch [4/100]
+  Train Loss: 0.0926 | CE: 0.0464 | Dice: 0.0462
+  Val Loss: 0.1958 | Val Sup: 0.1958 | Best Val Loss: 0.1840
+  Dice: 92.04  IoU: 85.69  Prec: 94.99  Rec: 89.66  HD95: 20.26
+  Lr: 0.000500
+  Time: 00:03:57 | Avg: 00:03:58 | Elapsed: 00:15:54 | Remaining: 06:21:41
+  Early stopping patience: 2/20
+Epoch [5/100]
+  Train Loss: 0.0889 | CE: 0.0438 | Dice: 0.0451
+  Val Loss: 0.2225 | Val Sup: 0.2225 | Best Val Loss: 0.1840
+  Dice: 91.27  IoU: 84.62  Prec: 95.62  Rec: 87.75  HD95: 21.15
+  Lr: 0.000500
+  Time: 00:03:53 | Avg: 00:03:57 | Elapsed: 00:19:47 | Remaining: 06:16:07
+  Early stopping patience: 3/20
+Epoch [6/100]
+  Train Loss: 0.0822 | CE: 0.0404 | Dice: 0.0418
+  Val Loss: 0.2114 | Val Sup: 0.2114 | Best Val Loss: 0.1840
+  Dice: 92.30  IoU: 86.25  Prec: 95.12  Rec: 89.99  HD95: 20.08
+  Lr: 0.000500
+  Time: 00:04:03 | Avg: 00:03:58 | Elapsed: 00:23:51 | Remaining: 06:13:48
+  Early stopping patience: 4/20
+Epoch [7/100]
+  Train Loss: 0.0736 | CE: 0.0359 | Dice: 0.0377
+  Val Loss: 0.1972 | Val Sup: 0.1972 | Best Val Loss: 0.1840
+  Dice: 92.57  IoU: 86.67  Prec: 95.68  Rec: 90.01  HD95: 18.88
+  Lr: 0.000500
+  Time: 00:04:04 | Avg: 00:03:59 | Elapsed: 00:27:56 | Remaining: 06:11:11
+  Early stopping patience: 5/20
+Epoch [8/100]
+  Train Loss: 0.0711 | CE: 0.0346 | Dice: 0.0365
+  Val Loss: 0.2345 | Val Sup: 0.2345 | Best Val Loss: 0.1840
+  Dice: 92.00  IoU: 85.77  Prec: 95.24  Rec: 89.33  HD95: 19.83
+  Lr: 0.000500
+  Time: 00:04:03 | Avg: 00:03:59 | Elapsed: 00:31:59 | Remaining: 06:07:55
+  Early stopping patience: 6/20
+Epoch [9/100]
+  Train Loss: 0.0691 | CE: 0.0333 | Dice: 0.0359
+  Val Loss: 0.2511 | Val Sup: 0.2511 | Best Val Loss: 0.1840
+  Dice: 91.67  IoU: 85.19  Prec: 96.26  Rec: 87.99  HD95: 20.12
+  Lr: 0.000500
+  Time: 00:04:04 | Avg: 00:04:00 | Elapsed: 00:36:03 | Remaining: 06:04:38
+  Early stopping patience: 7/20
+Epoch [10/100]
+  Train Loss: 0.0673 | CE: 0.0320 | Dice: 0.0353
+  Val Loss: 0.2255 | Val Sup: 0.2255 | Best Val Loss: 0.1840
+  Dice: 91.42  IoU: 84.83  Prec: 96.13  Rec: 87.67  HD95: 20.09
+  Lr: 0.000500
+  Time: 00:04:04 | Avg: 00:04:00 | Elapsed: 00:40:07 | Remaining: 06:01:10
+  Early stopping patience: 8/20
+Epoch [11/100]
+  Train Loss: 0.0628 | CE: 0.0300 | Dice: 0.0328
+  Val Loss: 0.2180 | Val Sup: 0.2180 | Best Val Loss: 0.1840
+  Dice: 92.09  IoU: 85.95  Prec: 95.42  Rec: 89.40  HD95: 20.07
+  Lr: 0.000500
+  Time: 00:04:04 | Avg: 00:04:01 | Elapsed: 00:44:12 | Remaining: 05:57:41
+  Early stopping patience: 9/20
+Epoch [12/100]
+  Train Loss: 0.0619 | CE: 0.0300 | Dice: 0.0319
+  Val Loss: 0.2489 | Val Sup: 0.2489 | Best Val Loss: 0.1840
+  Dice: 91.96  IoU: 85.79  Prec: 95.21  Rec: 89.24  HD95: 19.99
+  Lr: 0.000500
+  Time: 00:04:03 | Avg: 00:04:01 | Elapsed: 00:48:16 | Remaining: 05:53:59
+  Early stopping patience: 10/20
+Epoch [13/100]
+  Train Loss: 0.0593 | CE: 0.0281 | Dice: 0.0312
+  Val Loss: 0.2237 | Val Sup: 0.2237 | Best Val Loss: 0.1840
+  Dice: 92.29  IoU: 86.25  Prec: 95.44  Rec: 89.70  HD95: 20.32
+  Lr: 0.000500
+  Time: 00:04:03 | Avg: 00:04:01 | Elapsed: 00:52:20 | Remaining: 05:50:15
+  Early stopping patience: 11/20
+Epoch [14/100]
+  Train Loss: 0.0613 | CE: 0.0294 | Dice: 0.0319
+  Val Loss: 0.2481 | Val Sup: 0.2481 | Best Val Loss: 0.1840
+  Dice: 91.53  IoU: 85.04  Prec: 95.52  Rec: 88.24  HD95: 21.26
+  Lr: 0.000500
+  Time: 00:04:03 | Avg: 00:04:01 | Elapsed: 00:56:23 | Remaining: 05:46:26
+  Early stopping patience: 12/20
+Epoch [15/100]
+  Train Loss: 0.0573 | CE: 0.0276 | Dice: 0.0297
+  Val Loss: 0.2844 | Val Sup: 0.2844 | Best Val Loss: 0.1840
+  Dice: 91.43  IoU: 84.88  Prec: 96.12  Rec: 87.56  HD95: 20.73
+  Lr: 0.000500
+  Time: 00:04:03 | Avg: 00:04:01 | Elapsed: 01:00:27 | Remaining: 05:42:35
+  Early stopping patience: 13/20
+Epoch [16/100]
+  Train Loss: 0.0563 | CE: 0.0270 | Dice: 0.0293
+  Val Loss: 0.2502 | Val Sup: 0.2502 | Best Val Loss: 0.1840
+  Dice: 91.48  IoU: 84.95  Prec: 95.25  Rec: 88.35  HD95: 21.26
+  Lr: 0.000500
+  Time: 00:04:04 | Avg: 00:04:01 | Elapsed: 01:04:31 | Remaining: 05:38:47
+  Early stopping patience: 14/20
+Epoch [17/100]
+  Train Loss: 0.0523 | CE: 0.0249 | Dice: 0.0274
+  Val Loss: 0.2450 | Val Sup: 0.2450 | Best Val Loss: 0.1840
+  Dice: 92.05  IoU: 85.84  Prec: 95.11  Rec: 89.52  HD95: 19.81
+  Lr: 0.000500
+  Time: 00:04:04 | Avg: 00:04:02 | Elapsed: 01:08:36 | Remaining: 05:34:59
+  Early stopping patience: 15/20
+Epoch [18/100]
+  Train Loss: 0.0506 | CE: 0.0244 | Dice: 0.0262
+  Val Loss: 0.2560 | Val Sup: 0.2560 | Best Val Loss: 0.1840
+  Dice: 92.00  IoU: 85.85  Prec: 95.51  Rec: 89.04  HD95: 20.60
+  Lr: 0.000500
+  Time: 00:04:05 | Avg: 00:04:02 | Elapsed: 01:12:41 | Remaining: 05:31:10
+  Early stopping patience: 16/20
+Epoch [19/100]
+  Train Loss: 0.0504 | CE: 0.0240 | Dice: 0.0264
+  Val Loss: 0.2826 | Val Sup: 0.2826 | Best Val Loss: 0.1840
+  Dice: 91.05  IoU: 84.27  Prec: 96.34  Rec: 86.73  HD95: 21.57
+  Lr: 0.000500
+  Time: 00:04:05 | Avg: 00:04:02 | Elapsed: 01:16:47 | Remaining: 05:27:22
+  Early stopping patience: 17/20
+Epoch [20/100]
+  Train Loss: 0.0513 | CE: 0.0245 | Dice: 0.0268
+  Val Loss: 0.2694 | Val Sup: 0.2694 | Best Val Loss: 0.1840
+  Dice: 91.86  IoU: 85.62  Prec: 95.19  Rec: 89.04  HD95: 21.27
+  Lr: 0.000500
+  Time: 00:04:05 | Avg: 00:04:02 | Elapsed: 01:20:52 | Remaining: 05:23:30
+  Early stopping patience: 18/20
+Epoch [21/100]
+  Train Loss: 0.0495 | CE: 0.0238 | Dice: 0.0257
+  Val Loss: 0.2511 | Val Sup: 0.2511 | Best Val Loss: 0.1840
+  Dice: 90.84  IoU: 83.96  Prec: 95.45  Rec: 87.03  HD95: 22.10
+  Lr: 0.000500
+  Time: 00:03:04 | Avg: 00:03:59 | Elapsed: 01:23:56 | Remaining: 05:15:48
+  Early stopping patience: 19/20
+Epoch [22/100]
+  Train Loss: 0.0523 | CE: 0.0248 | Dice: 0.0275
+  Val Loss: 0.2702 | Val Sup: 0.2702 | Best Val Loss: 0.1840
+  Dice: 91.64  IoU: 85.31  Prec: 94.36  Rec: 89.42  HD95: 21.68
+  Lr: 0.000500
+  Time: 00:02:51 | Avg: 00:03:56 | Elapsed: 01:26:48 | Remaining: 05:07:45
+  Early stopping patience: 20/20
+  >>> Early stopping triggered after 20 epochs without improvement
+
+SAM-novel2 training complete. Best Val Loss: 0.1840
+Dataset: USOVA | skipped blank-GT samples (train=425, val=42, test=96)
+Dataset: USOVA | Training data: 2168 | Validation data: 356 | Testing data: 332
+[weight: best] Target USOVA | Dice: 88.30 | IoU: 79.97 | Prec: 84.62 | Rec: 93.06 | HD95: 22.44
+  [TEST] sam_novel2_seed42_s_USOVA_t_USOVA_hyper_n24_k3_mix | Dice: 88.30 | IoU: 79.97 | Prec: 84.62 | Rec: 93.06 | HD95: 22.44
+Dataset: OTU | Training data: 850 | Validation data: 150 | Testing data: 469
+[weight: best] Target OTU | Dice: 84.77 | IoU: 74.28 | Prec: 85.51 | Rec: 85.32 | HD95: 15.99
+  [TEST] sam_novel2_seed42_s_USOVA_t_OTU_hyper_n24_k3_mix | Dice: 84.77 | IoU: 74.28 | Prec: 85.51 | Rec: 85.32 | HD95: 15.99
+Dataset: OVATUS | Training data: 899 | Validation data: 113 | Testing data: 112
+[weight: best] Target OVATUS | Dice: 89.59 | IoU: 81.41 | Prec: 91.74 | Rec: 88.15 | HD95: 17.02
+  [TEST] sam_novel2_seed42_s_USOVA_t_OVATUS_hyper_n24_k3_mix | Dice: 89.59 | IoU: 81.41 | Prec: 91.74 | Rec: 88.15 | HD95: 17.02
+
+======================================================================
+SAM-novel2 ABLATION COMPLETE
+Results: /mnt/nvme0/home/utbt/KhoaVM/y_DG/logs_results/results_sam_novel2_ablation_seed42.json
+======================================================================

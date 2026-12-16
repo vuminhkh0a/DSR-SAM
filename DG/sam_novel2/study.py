@@ -61,6 +61,9 @@ def get_base_config(seed, weight_dir):
         # Train-only band-wise amplitude mixup (phase kept).  Individual cases
         # may override it (ablation: *_nomix / *_mix).
         'moe_mix_amplitude': True,
+        # True : one random training image per band (band i <-> donor band i).
+        # False: one random training image per sample, reused for every band.
+        'moe_multi_partner_image': False,
 
         'model_dir': weight_dir,
     }
@@ -126,7 +129,9 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
     tag = cfg['tag']
     set_seed(seed)
     cfg['model_dir'] = base_cfg['model_dir']
-    cfg['prefix'] = f'sam_novel2_seed{seed}_s_{source}_t_all_{tag}'
+    # One stable checkpoint per seed across all cases/sources; overwritten on
+    # every new best validation loss.
+    cfg['prefix'] = f'sam_novel2_seed{seed}'
     best_path = os.path.join(cfg['model_dir'], f'{cfg["prefix"]}_best.pth')
 
     print(f'\n{"=" * 70}')
@@ -141,10 +146,8 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
     print(f'{"=" * 70}')
     sys.stdout.flush()
 
-    # Remove only this run's stale checkpoint; keep the previous case's weight
-    # until this case has finished training and testing.
-    _remove_file(best_path)
-
+    # Keep the per-seed best checkpoint in place; training overwrites it on
+    # the first new best validation loss of this case.
     with runner.domain_context():
         device = cfg['device']
         model = build_sam_novel2(
@@ -165,6 +168,7 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
             moe_expert_hidden=cfg['moe_expert_hidden'],
             moe_noise_train_only=cfg['moe_noise_train_only'],
             moe_mix_amplitude=cfg['moe_mix_amplitude'],
+            moe_multi_partner_image=cfg['moe_multi_partner_image'],
         ).to(device)
 
         params = sum(p.numel() for p in model.parameters())

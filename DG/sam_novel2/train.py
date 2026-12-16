@@ -12,7 +12,7 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 
-from utils.metrics import loss_ce, loss_dice, metric_dice_iou_prec_rec_hd95
+from utils.metrics import loss_ce, loss_dice
 
 
 class SegLoss(nn.Module):
@@ -43,14 +43,23 @@ def save_checkpoint(model, path):
     torch.save(checkpoint_state(model), path)
 
 
-def _partner_batch(dataset, n_samples, device):
+def _partner_batch(dataset, n_samples, device, per_band=False, num_bands=1):
     """Random training images (different draw per call) for band mixing.
 
     The partner is only used for the amplitude of its bands, never for the
     label.  A partner that happens to be the same image is a no-op mix.
+
+    ``per_band=False`` draws one image per sample, reused for every band
+    (``(B,3,H,W)``).  ``per_band=True`` draws one image per band
+    (``(B,N,3,H,W)``); the donor's band ``i`` still feeds band ``i``.
     """
-    idx = torch.randint(0, len(dataset), (n_samples,))
-    images = torch.stack([dataset[int(j)][0] for j in idx])
+    if per_band:
+        idx = torch.randint(0, len(dataset), (n_samples, num_bands))
+        images = torch.stack([dataset[int(j)][0] for j in idx.reshape(-1)])
+        images = images.view(n_samples, num_bands, *images.shape[1:])
+    else:
+        idx = torch.randint(0, len(dataset), (n_samples,))
+        images = torch.stack([dataset[int(j)][0] for j in idx])
     return images.to(device, non_blocking=True)
 
 
@@ -61,6 +70,7 @@ def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg):
     running_ce = 0.0
     running_dice = 0.0
     mix_amplitude = bool(cfg.get('moe_mix_amplitude', True))
+    multi_partner = bool(cfg.get('moe_multi_partner_image', False))
 
     for images, masks, bbox in loader:
         images = images.to(device, non_blocking=True)
@@ -69,7 +79,9 @@ def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg):
 
         partner = None
         if mix_amplitude:
-            partner = _partner_batch(loader.dataset, images.shape[0], device)
+            partner = _partner_batch(loader.dataset, images.shape[0], device,
+                                     per_band=multi_partner,
+                                     num_bands=cfg['moe_num_experts'])
 
         optimizer.zero_grad()
         outputs = model(images, multimask_output=False,
@@ -98,14 +110,10 @@ def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg):
 
 @torch.no_grad()
 def validate_epoch(model, loader, device):
+    """Validate with loss only (no segmentation metrics)."""
     model.eval()
     running_total = 0.0
     running_sup = 0.0
-    running_dice = 0.0
-    running_iou = 0.0
-    running_precision = 0.0
-    running_recall = 0.0
-    running_hd95 = 0.0
 
     for images, masks, bbox in loader:
         images = images.to(device, non_blocking=True)
@@ -119,19 +127,8 @@ def validate_epoch(model, loader, device):
         running_total += sup.item()
         running_sup += sup.item()
 
-        results = metric_dice_iou_prec_rec_hd95(
-            y_pred=probs, y_true=masks, with_hd95=True, threshold=0.5)
-        running_dice += results['dice']
-        running_iou += results['iou']
-        running_precision += results['precision']
-        running_recall += results['recall']
-        running_hd95 += results['hd95']
-
     n = max(len(loader), 1)
-    return (running_total / n, running_sup / n,
-            running_dice / n * 100, running_iou / n * 100,
-            running_precision / n * 100, running_recall / n * 100,
-            running_hd95 / n)
+    return running_total / n, running_sup / n
 
 
 def train_sam_novel2(model, train_loader, val_loader, device, cfg):
@@ -162,8 +159,7 @@ def train_sam_novel2(model, train_loader, val_loader, device, cfg):
 
         (train_total, train_sup, train_ce, train_dice) = train_one_epoch(
             model, train_loader, device, optimizer, seg_loss, cfg)
-        (val_total, val_sup, val_dice, val_iou, val_prec, val_rec,
-         val_hd95) = validate_epoch(model, val_loader, device)
+        val_total, val_sup = validate_epoch(model, val_loader, device)
 
         is_best = val_total < best_val_total
         prev_str = (f'{best_val_total:.4f}'
@@ -185,8 +181,6 @@ def train_sam_novel2(model, train_loader, val_loader, device, cfg):
               f'CE: {train_ce:.4f} | Dice: {train_dice:.4f}')
         print(f'  Val Loss: {val_total:.4f} | Val Sup: {val_sup:.4f} | '
               f'Best Val Loss: {best_val_total:.4f}')
-        print(f'  Dice: {val_dice:.2f}  IoU: {val_iou:.2f}  '
-              f'Prec: {val_prec:.2f}  Rec: {val_rec:.2f}  HD95: {val_hd95:.2f}')
         print(f'  Lr: {base_lr:.6f}')
         print(f'  Time: {format_duration(epoch_time)} | '
               f'Avg: {format_duration(avg_time)} | '

@@ -321,6 +321,10 @@ class MBPFMoE(nn.Module):
     image, ``A_i' = (1 - lam) * A_i + lam * A_i_partner``, while the phase of
     the input image is kept.  Band ``i`` still feeds expert slot ``i``.  With
     ``mix_amplitude=False`` the block is the plain band -> slot mapping.
+
+    ``multi_partner_image=True`` draws one partner image per band (band ``i``
+    of that donor feeds band ``i``); ``False`` draws one partner per sample and
+    reuses it for every band.
     """
 
     def __init__(self, image_size: int = 256, in_chans: int = 3,
@@ -331,7 +335,8 @@ class MBPFMoE(nn.Module):
                  expert_hidden: int = 1024,
                  expert_activation: Type[nn.Module] = nn.GELU,
                  noise_train_only: bool = True,
-                 use_moe: bool = True, mix_amplitude: bool = True) -> None:
+                 use_moe: bool = True, mix_amplitude: bool = True,
+                 multi_partner_image: bool = False) -> None:
         super().__init__()
         if num_experts < 1:
             raise ValueError(f'num_experts must be >= 1, got {num_experts}')
@@ -349,6 +354,7 @@ class MBPFMoE(nn.Module):
         self.noise_train_only = bool(noise_train_only)
         self.use_moe = bool(use_moe)
         self.mix_amplitude = bool(mix_amplitude)
+        self.multi_partner_image = bool(multi_partner_image)
 
         masks = build_band_masks(
             self.num_experts, self.image_size, filter_type, filter_mode,
@@ -421,24 +427,34 @@ class MBPFMoE(nn.Module):
         return e.view(e.shape[0], self.grid, self.grid, self.out_channels)
 
     def _embeddings(self, spectrum_shifted: torch.Tensor,
-                    spectrum_partner: torch.Tensor = None):
+                    spectrum_partner: torch.Tensor = None,
+                    partner_images: torch.Tensor = None):
         """Per-expert tokens: band ``i`` feeds expert slot ``i``.
 
         With ``mix_amplitude`` (training only, partner spectrum required) the
         band amplitude is mixed with the partner amplitude of the same band
         while the phase of the input image is kept.  The support stays inside
         band ``i``, so slot ``i`` still receives band ``i`` only.
+
+        ``spectrum_partner`` (``B,C,H,W``) is one donor per sample, reused for
+        every band.  ``partner_images`` (``B,N,3,H,W``, mutually exclusive)
+        holds one donor image per band; band ``i`` of donor ``j_i`` is selected
+        by the same mask ``M_i``, so the band -> slot mapping is unchanged.
         """
         if not (self.mix_amplitude and self.training
-                and spectrum_partner is not None):
+                and (spectrum_partner is not None or partner_images is not None)):
             return [self._embed_patch(self._band_image(spectrum_shifted, i), i)
                     for i in range(self.num_experts)]
 
         amp = spectrum_shifted.abs()
-        amp_partner = spectrum_partner.abs()
+        amp_partner = (spectrum_partner.abs()
+                       if spectrum_partner is not None else None)
         phase = spectrum_shifted / (amp + 1e-8)      # unit phase, 0 where |S|=0
         batch = spectrum_shifted.shape[0]
         num_bands = self.num_experts
+        if partner_images is not None and partner_images.shape[1] != num_bands:
+            raise ValueError(f'partner_images must have {num_bands} bands, got '
+                             f'{partner_images.shape[1]}')
         lam = torch.rand(batch, num_bands, 1, 1, 1,
                          device=spectrum_shifted.device,
                          dtype=spectrum_shifted.real.dtype)     # (B, N, 1, 1, 1)
@@ -452,7 +468,16 @@ class MBPFMoE(nn.Module):
             mk = masks[start:start + chunk]                        # (k,1,H,W)
             w = lam[:, start:start + chunk]                        # (B,k,1,1,1)
             a_i = amp.unsqueeze(1) * mk                            # (B,k,C,H,W)
-            a_partner = amp_partner.unsqueeze(1) * mk
+            if partner_images is None:
+                a_partner = amp_partner.unsqueeze(1) * mk
+            else:
+                # One donor per band; mask ``mk`` selects the donor's band i.
+                pk = partner_images[:, start:start + chunk]        # (B,k,3,H,W)
+                with torch.no_grad():
+                    sp = torch.fft.fftshift(
+                        torch.fft.fft2(pk, dim=(-2, -1), norm=self.fft_norm),
+                        dim=(-2, -1)).abs()                        # (B,k,C,H,W)
+                a_partner = sp * mk
             spec = ((1.0 - w) * a_i + w * a_partner) * phase.unsqueeze(1)
             mixed.append(
                 torch.fft.ifft2(torch.fft.ifftshift(spec, dim=(-2, -1)),
@@ -469,12 +494,18 @@ class MBPFMoE(nn.Module):
                                       norm=self.fft_norm)
             spectrum = torch.fft.fftshift(spectrum, dim=(-2, -1))
             spectrum_partner = None
+            partner_images = None
             if partner is not None:
-                spectrum_partner = torch.fft.fft2(partner, dim=(-2, -1),
-                                                  norm=self.fft_norm)
-                spectrum_partner = torch.fft.fftshift(spectrum_partner,
-                                                      dim=(-2, -1))
-        embeddings = self._embeddings(spectrum, spectrum_partner)
+                if self.multi_partner_image and partner.dim() == 5:
+                    # (B, N, 3, H, W): one donor image per band.  The FFT is
+                    # done per chunk in _embeddings to bound peak memory.
+                    partner_images = partner
+                else:
+                    spectrum_partner = torch.fft.fft2(partner, dim=(-2, -1),
+                                                      norm=self.fft_norm)
+                    spectrum_partner = torch.fft.fftshift(spectrum_partner,
+                                                          dim=(-2, -1))
+        embeddings = self._embeddings(spectrum, spectrum_partner, partner_images)
 
         if not self.use_moe:
             return embeddings[0], {}
@@ -1142,7 +1173,7 @@ def _build_sam(image_size, num_classes, checkpoint=None,
                moe_patch_size=16, moe_patch_out_channels=768,
                moe_patch_shared=False, moe_pos_embed_shared=False,
                moe_expert_hidden=1024, moe_noise_train_only=True,
-               moe_mix_amplitude=True):
+               moe_mix_amplitude=True, moe_multi_partner_image=False):
     # Fixed SAM ViT-B configuration.
     encoder_embed_dim = 768
     encoder_depth = 12
@@ -1162,6 +1193,7 @@ def _build_sam(image_size, num_classes, checkpoint=None,
         patch_shared=moe_patch_shared, pos_embed_shared=moe_pos_embed_shared,
         expert_hidden=moe_expert_hidden, noise_train_only=moe_noise_train_only,
         mix_amplitude=moe_mix_amplitude, use_moe=use_moe,
+        multi_partner_image=moe_multi_partner_image,
     )
 
     sam = Sam(
@@ -1213,7 +1245,7 @@ def build_sam_novel2(checkpoint=None, image_size=256,
                      moe_patch_size=16, moe_patch_out_channels=768,
                      moe_patch_shared=False, moe_pos_embed_shared=False,
                      moe_expert_hidden=1024, moe_noise_train_only=True,
-                     moe_mix_amplitude=True):
+                     moe_mix_amplitude=True, moe_multi_partner_image=False):
     """Build the fixed SAM ViT-B + LoRA (rank 8) model with optional MBPFMoE and FA."""
     sam, _ = _build_sam(
         image_size=image_size, num_classes=num_classes,
@@ -1229,5 +1261,6 @@ def build_sam_novel2(checkpoint=None, image_size=256,
         moe_expert_hidden=moe_expert_hidden,
         moe_noise_train_only=moe_noise_train_only,
         moe_mix_amplitude=moe_mix_amplitude,
+        moe_multi_partner_image=moe_multi_partner_image,
     )
     return LoRA_Sam(sam, r=rank)
