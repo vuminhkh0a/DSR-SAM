@@ -4,7 +4,7 @@ import numpy as np
 from utils.metrics import *
 
 
-def evaluate(model, model_name, device, loader, with_loss, with_hd95, print_results=True, write_results=False, domain_label=None):
+def evaluate(model, model_name, device, loader, with_loss, with_hd95, print_results=True, write_results=False, domain_label=None, with_metrics=True):
     model.eval()
     running_loss = 0.0
     running_dice = 0.0
@@ -27,19 +27,23 @@ def evaluate(model, model_name, device, loader, with_loss, with_hd95, print_resu
             if with_loss:
                 loss = 0.5 * F.binary_cross_entropy(preds, masks) + 0.5 * loss_dice(y_pred=preds, y_true=masks)     
                 running_loss += loss.item()
-            results = metric_dice_iou_prec_rec_hd95(y_pred=preds, y_true=masks, with_hd95=with_hd95, threshold=0.5, eps=1e-7)
-            running_dice += results['dice']
-            running_iou += results['iou']
-            running_precision += results['precision']
-            running_recall += results['recall']
-            running_hd95 += results['hd95']
+            if with_metrics:
+                results = metric_dice_iou_prec_rec_hd95(y_pred=preds, y_true=masks, with_hd95=with_hd95, threshold=0.5, eps=1e-7)
+                running_dice += results['dice']
+                running_iou += results['iou']
+                running_precision += results['precision']
+                running_recall += results['recall']
+                running_hd95 += results['hd95']
 
     avg_loss = running_loss / len(loader) if with_loss else 0.0
-    avg_dice = running_dice / len(loader) * 100                 
-    avg_iou = running_iou / len(loader) * 100 
-    avg_recall = running_recall / len(loader) * 100           
-    avg_precision = running_precision / len(loader) * 100 
-    avg_hd95 = running_hd95 / len(loader)
+    if with_metrics:
+        avg_dice = running_dice / len(loader) * 100
+        avg_iou = running_iou / len(loader) * 100
+        avg_recall = running_recall / len(loader) * 100
+        avg_precision = running_precision / len(loader) * 100
+        avg_hd95 = running_hd95 / len(loader)
+    else:
+        avg_dice = avg_iou = avg_recall = avg_precision = avg_hd95 = 0.0
 
     if print_results:
         print(f'Validation loss: {avg_loss:.4f} | Dice: {avg_dice:.2f} | IoU: {avg_iou:.2f} | Prec: {avg_precision:.2f} | Rec: {avg_recall:.2f} | HD95: {avg_hd95:.2f}')

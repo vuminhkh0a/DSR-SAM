@@ -28,6 +28,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from utils.seed import deterministic_warn_only
+from utils.multibox import multi_box_sam_forward
 
 
 # ============================================================
@@ -627,12 +628,15 @@ class PromptEncoder(nn.Module):
 
     def _embed_boxes(self, boxes: torch.Tensor) -> torch.Tensor:
         boxes = boxes + 0.5
+        if boxes.dim() == 2:
+            boxes = boxes[:, None, :]
+        bs, num_boxes = boxes.shape[0], boxes.shape[1]
         coords = boxes.reshape(-1, 2, 2)
         corner_embedding = self.pe_layer.forward_with_coords(
             coords, self.input_image_size)
         corner_embedding[:, 0, :] += self.point_embeddings[2].weight
         corner_embedding[:, 1, :] += self.point_embeddings[3].weight
-        return corner_embedding
+        return corner_embedding.reshape(bs, 2 * num_boxes, self.embed_dim)
 
     def forward(self, points, boxes, masks):
         if points is not None:
@@ -930,13 +934,12 @@ class Bussam(nn.Module):
         """Box-prompt forward; the legacy point-prompt path is kept via `pt`."""
         imge = self.image_encoder(imgs)
         if bbox is not None:
-            se, de = self.prompt_encoder(points=None, boxes=bbox.view(-1, 4),
-                                         masks=None)
-            low_res_masks, _ = self.mask_decoder(
+            low_res_masks, _ = multi_box_sam_forward(
                 image_embeddings=imge,
                 image_pe=self.prompt_encoder.get_dense_pe(),
-                sparse_prompt_embeddings=se,
-                dense_prompt_embeddings=de,
+                boxes=bbox,
+                prompt_encoder=self.prompt_encoder,
+                mask_decoder=self.mask_decoder,
                 multimask_output=False)
             masks = F.interpolate(low_res_masks, (256, 256), mode='bilinear',
                                   align_corners=False)

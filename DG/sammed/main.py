@@ -51,8 +51,8 @@ def run_single_source(source, targets, cfg, device, runner):
     # sources (same reproducibility policy as DSR-SAM).
     set_seed(cfg.get('seed', 42))
     cfg['model_dir'] = 'weights/sammed/'
-    cfg['prefix'] = f'{cfg["model_type"]}_sammed_s_{source}'
-    cfg['resnet_prefix'] = f'sammed_resnet_s_{source}'
+    cfg['prefix'] = f'{cfg["model_type"]}_sammed_seed{cfg.get("seed", 42)}'
+    cfg['resnet_prefix'] = f'sammed_resnet_seed{cfg.get("seed", 42)}'
     if os.environ.get('SAMMED_SMOKE') == '1':
         cfg['prefix'] += '_smoke'
         cfg['resnet_prefix'] += '_smoke'
@@ -102,7 +102,8 @@ def run_single_source(source, targets, cfg, device, runner):
         # ------- Stage 2: refined bboxes for source train/val + targets -------
         print(f'\n{"="*70}')
         print('TRAINING (Stage 2: Mask-Filtering -> Refined Bounding Boxes)')
-        src_box_dir = box_save_dir(source, source, cfg['thresh_1'])
+        src_box_dir = box_save_dir(source, source, cfg['thresh_1'],
+                                   seed=cfg.get('seed', 42))
         ensure_bboxes(resnet, source, 'train', src_box_dir, image_size=cfg['image_size'],
                       thresh=cfg['thresh_1'], batch_size=cfg['resnet_batch_size'],
                       num_workers=cfg['num_workers'], device=device)
@@ -110,7 +111,8 @@ def run_single_source(source, targets, cfg, device, runner):
                       thresh=cfg['thresh_1'], batch_size=cfg['resnet_batch_size'],
                       num_workers=cfg['num_workers'], device=device)
         for tgt in targets:
-            tgt_box_dir = box_save_dir(source, tgt, cfg['thresh_1'])
+            tgt_box_dir = box_save_dir(source, tgt, cfg['thresh_1'],
+                                       seed=cfg.get('seed', 42))
             ensure_bboxes(resnet, tgt, 'test', tgt_box_dir, image_size=cfg['image_size'],
                           thresh=cfg['thresh_1'], batch_size=cfg['resnet_batch_size'],
                           num_workers=cfg['num_workers'], device=device)
@@ -157,7 +159,8 @@ def run_single_source(source, targets, cfg, device, runner):
                 print(f'Source: {source}')
                 print(f'Target: {tgt}')
                 print(f'Weight: {weight_tag}')
-                tgt_box_dir = box_save_dir(source, tgt, cfg['thresh_1'])
+                tgt_box_dir = box_save_dir(source, tgt, cfg['thresh_1'],
+                                           seed=cfg.get('seed', 42))
                 test_sammed(
                     model=model, source_name=source, target_name=tgt, device=device,
                     image_size=cfg['image_size'], batch_size=cfg['batch_size'],

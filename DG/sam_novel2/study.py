@@ -6,6 +6,7 @@ One source -> train on source train split -> validate on source val split
 One log + one results JSON are written per seed.  One weight file per seed is
 kept and overwritten after every case/source.
 """
+import contextlib
 import glob
 import os
 import sys
@@ -17,7 +18,7 @@ from utils.env import get_device
 from utils.sequential_training import SequentialDomainRunner, cleanup_resources
 from utils.checkpoint import load_trainable
 from DG.sam_novel2.data import (
-    get_sam_novel2_loaders, DATASET_COMBOS, combo_runs)
+    get_sam_novel2_loaders, DATASET_COMBOS, DEFAULT_COMBOS, combo_runs)
 from DG.sam_novel2.model import build_sam_novel2
 from DG.sam_novel2.train import train_sam_novel2
 from DG.sam_novel2.test import test_sam_novel2_on_target
@@ -69,10 +70,36 @@ def get_base_config(seed, weight_dir):
     }
 
 
-def _remove_previous_weights(weight_dir, seed, keep=None):
-    """Delete a seed's checkpoints, optionally sparing one file."""
+class _Tee:
+    def __init__(self, *streams):
+        self.streams = streams
+
+    def write(self, data):
+        for stream in self.streams:
+            stream.write(data)
+        return len(data)
+
+    def flush(self):
+        for stream in self.streams:
+            stream.flush()
+
+
+@contextlib.contextmanager
+def _tee_stdout(path):
+    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+    with open(path, 'a', encoding='utf-8') as f:
+        old_stdout = sys.stdout
+        sys.stdout = _Tee(old_stdout, f)
+        try:
+            yield
+        finally:
+            sys.stdout = old_stdout
+
+
+def _remove_previous_weights(weight_dir, prefix, keep=None):
+    """Delete older checkpoints for one case/seed prefix, sparing one file."""
     keep_abs = os.path.abspath(keep) if keep else None
-    pattern = os.path.join(weight_dir, f'sam_novel2_seed{seed}_*.pth')
+    pattern = os.path.join(weight_dir, f'{prefix}_*.pth')
     for path in glob.glob(pattern):
         if keep_abs is not None and os.path.abspath(path) == keep_abs:
             continue
@@ -92,7 +119,7 @@ def _remove_file(path):
 def _selected_combos():
     raw = os.environ.get('SAM_NOVEL2_COMBOS')
     if not raw:
-        return list(DATASET_COMBOS)
+        return list(DEFAULT_COMBOS)
     wanted = [x.strip().lower() for x in raw.split(',') if x.strip()]
     unknown = [x for x in wanted if x not in DATASET_COMBOS]
     if unknown:
@@ -129,9 +156,9 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
     tag = cfg['tag']
     set_seed(seed)
     cfg['model_dir'] = base_cfg['model_dir']
-    # One stable checkpoint per seed across all cases/sources; overwritten on
-    # every new best validation loss.
-    cfg['prefix'] = f'sam_novel2_seed{seed}'
+    # One checkpoint per case/seed (3 seeds per config), overwritten across all
+    # source domains on each seed file to save memory.
+    cfg['prefix'] = f'sam_novel2_{tag}_seed{seed}'
     best_path = os.path.join(cfg['model_dir'], f'{cfg["prefix"]}_best.pth')
 
     print(f'\n{"=" * 70}')
@@ -213,7 +240,7 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
             sys.stdout.flush()
 
         # This case is trained and tested; only now drop the older weight.
-        _remove_previous_weights(cfg['model_dir'], seed, keep=best_path)
+        _remove_previous_weights(cfg['model_dir'], cfg['prefix'], keep=best_path)
 
 
 def run_study(study, cases, seed, results_file, weight_dir):
@@ -224,16 +251,14 @@ def run_study(study, cases, seed, results_file, weight_dir):
     os.makedirs(weight_dir, exist_ok=True)
     os.makedirs(os.path.dirname(results_file) or '.', exist_ok=True)
 
-    # Fresh per-seed results unless resuming.  Without this, rows from an
-    # older grid or a crashed partial run stay in the JSON and can be picked
-    # by select_best.
+    cases = _selected_cases(cases)
+    combos = _selected_combos()
+    selected_sources = _selected_sources()
+    # Fresh per-seed results unless resuming.
     resume = os.environ.get('SAM_NOVEL2_RESUME', '0') == '1'
     if not resume:
         _remove_file(results_file)
 
-    cases = _selected_cases(cases)
-    combos = _selected_combos()
-    selected_sources = _selected_sources()
     device = torch.device(cfg['device'])
     runner = SequentialDomainRunner(device=device)
 
@@ -245,7 +270,7 @@ def run_study(study, cases, seed, results_file, weight_dir):
     print(f'# epochs    : {cfg["n_epochs"]}')
     print(f'# patience  : {cfg["patience"]}')
     print(f'# results   : {results_file}')
-    print(f'# weight dir: {weight_dir} (one file per seed, overwritten)')
+    print(f'# weight dir: {weight_dir} (one file per case/seed, overwritten)')
     print(f'{"#" * 70}')
     sys.stdout.flush()
 

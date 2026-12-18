@@ -26,6 +26,7 @@ Run directly from y_DG/:
     python3 -u -m DG.sam_novel2.run_studies
     SAM_NOVEL2_STUDY=ablation python3 -u -m DG.sam_novel2.run_studies
 """
+import glob
 import json
 import os
 import re
@@ -135,6 +136,11 @@ def _load_results(path):
     return data
 
 
+def _load_seed_results(seed):
+    """Load the shared per-seed result file."""
+    return _load_results(HYPER_RESULTS.format(seed=seed))
+
+
 def _parse_result(name):
     """Return ``(source, target, tag)`` from a result row name."""
     match = re.match(r'^sam_novel2_seed\d+_s_(.+?)_t_(.+)$', name)
@@ -176,7 +182,7 @@ def select_best(seeds):
     counts = {}
 
     for seed in seeds:
-        for row in _load_results(HYPER_RESULTS.format(seed=seed)):
+        for row in _load_seed_results(seed):
             parsed = _parse_result(row.get('name', ''))
             if parsed is None:
                 continue

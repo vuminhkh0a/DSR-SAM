@@ -13,7 +13,7 @@ from torch.utils.data import Dataset
 
 from utils.data import _make_loader, get_datasets
 from utils.data_io import read_image_mask
-from utils.prompts import boxes_for_images
+from utils.prompts import all_boxes_for_images, collate_prompt_batch
 
 class SRSAMDataset(Dataset):
     """Single-source dataset with box prompts.
@@ -32,7 +32,7 @@ class SRSAMDataset(Dataset):
 
     def __getitem__(self, i):
         image, mask = read_image_mask(self.images[i], self.masks[i], self.image_size)
-        bbox = torch.as_tensor(self.boxes[i], dtype=torch.float32).unsqueeze(0)  # [1,4]
+        bbox = torch.as_tensor(self.boxes[i], dtype=torch.float32)  # [N,4]
         return image, mask, bbox
 
 
@@ -40,7 +40,7 @@ def _collect_split(name, image_size, split, prompt_method='gt', yolo_size='m',
                    source_name=None):
     train_ds, valid_ds, test_ds = get_datasets(name=name, image_size=image_size, transform=None)
     ds = {'train': train_ds, 'val': valid_ds, 'test': test_ds}[split]
-    boxes = boxes_for_images(
+    boxes = all_boxes_for_images(
         ds.images, prompt_method=prompt_method, yolo_size=yolo_size,
         source=source_name if source_name is not None else name,
         target=name, image_size=image_size,
@@ -61,9 +61,11 @@ def get_sr_sam_loaders(source_name, image_size, batch_size, num_workers,
 
     train_loader = _make_loader(train_dataset, batch_size, shuffle=True,
                                 num_workers=num_workers, pin_memory=pin_memory,
-                                drop_last=True)
+                                drop_last=True,
+                                collate_fn=collate_prompt_batch)
     val_loader = _make_loader(val_dataset, batch_size, shuffle=False,
-                              num_workers=num_workers, pin_memory=pin_memory)
+                              num_workers=num_workers, pin_memory=pin_memory,
+                              collate_fn=collate_prompt_batch)
     return train_loader, val_loader
 
 
@@ -74,5 +76,6 @@ def get_sr_sam_target_loader(target_name, image_size, batch_size, num_workers,
     imgs, masks, boxes = _collect_split(target_name, image_size, split, prompt_method, yolo_size, source_name)
     dataset = SRSAMDataset(imgs, masks, boxes, image_size=image_size)
     loader = _make_loader(dataset, batch_size=batch_size, shuffle=False,
-                          num_workers=num_workers, pin_memory=pin_memory)
+                          num_workers=num_workers, pin_memory=pin_memory,
+                          collate_fn=collate_prompt_batch)
     return loader

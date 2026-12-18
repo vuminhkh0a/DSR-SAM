@@ -37,6 +37,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from utils.seed import deterministic_warn_only
+from utils.multibox import multi_box_sam_forward
 
 
 # ============================================================
@@ -320,11 +321,14 @@ class PromptEncoder(nn.Module):
 
     def _embed_boxes(self, boxes: torch.Tensor) -> torch.Tensor:
         boxes = boxes + 0.5
+        if boxes.dim() == 2:
+            boxes = boxes[:, None, :]
+        bs, num_boxes = boxes.shape[0], boxes.shape[1]
         coords = boxes.reshape(-1, 2, 2)
         corner_embedding = self.pe_layer.forward_with_coords(coords, self.input_image_size)
         corner_embedding[:, 0, :] += self.point_embeddings[2].weight
         corner_embedding[:, 1, :] += self.point_embeddings[3].weight
-        return corner_embedding
+        return corner_embedding.reshape(bs, 2 * num_boxes, self.embed_dim)
 
     def forward(self, points, boxes, masks) -> Tuple[torch.Tensor, torch.Tensor]:
         bs = boxes.shape[0]
@@ -782,13 +786,12 @@ class Sam(nn.Module):
                       bbox_input=None, ema=False):
         input_images = self.preprocess(batched_input)
         image_embeddings = self.image_encoder(input_images, ema=ema)
-        sparse_embeddings, dense_embeddings = self.prompt_encoder(
-            points=None, boxes=bbox_input, masks=None)
-        low_res_masks, iou_predictions = self.mask_decoder(
+        low_res_masks, iou_predictions = multi_box_sam_forward(
             image_embeddings=image_embeddings,
             image_pe=self.prompt_encoder.get_dense_pe(),
-            sparse_prompt_embeddings=sparse_embeddings,
-            dense_prompt_embeddings=dense_embeddings,
+            boxes=bbox_input,
+            prompt_encoder=self.prompt_encoder,
+            mask_decoder=self.mask_decoder,
             multimask_output=multimask_output)
         masks = self.postprocess_masks(
             low_res_masks, input_size=(image_size, image_size),

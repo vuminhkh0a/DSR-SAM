@@ -35,7 +35,7 @@ def run_single_source(source, targets, cfg, runner):
     cfg = dict(cfg)
     set_seed(cfg.get('seed', 42))
     cfg['model_dir'] = os.environ.get('SAM_WEIGHT_DIR', 'weights/sam_lora/')
-    cfg['prefix'] = f'{cfg["model_type"]}_sam_s_{source}'
+    cfg['prefix'] = f'{cfg["model_type"]}_sam_seed{cfg.get("seed", 42)}'
     if os.environ.get('SAM_SMOKE') == '1':
         cfg['prefix'] += '_smoke'
 

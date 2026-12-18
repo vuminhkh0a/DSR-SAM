@@ -13,13 +13,15 @@ from torch.utils.data import Dataset
 
 from utils.data import _make_loader, get_datasets
 from utils.data_io import read_image_mask
-from utils.prompts import boxes_for_images
+from utils.prompts import all_boxes_for_images, collate_prompt_batch
 
 
 DATASET_COMBOS = {
-    'breast': ('BUS_UC', 'BUSBRA', 'BUSI_WHU'),
     'ovarian': ('OTU', 'OVATUS', 'USOVA'),
+    'breast': ('BUS_UC', 'BUSBRA', 'BUSI_WHU', 'BUSI', 'BrEaST', 'BUS_UCLM'),
+    'thyroid': ('TN3K', 'DDTI', 'TNUI'),
 }
+DEFAULT_COMBOS = ('ovarian', 'breast', 'thyroid')
 
 
 def combo_runs(combo):
@@ -32,21 +34,25 @@ def combo_runs(combo):
 class SamNovel2Dataset(Dataset):
     """Single-source dataset with box prompts.
 
-    Returns ``(image [3,H,W], mask [1,H,W], bbox [1,4])`` per slice.
+    Returns ``(image [3,H,W], mask [1,H,W], bbox [N,4])`` per slice, where
+    N is the number of GT boxes for that image.
     """
 
-    def __init__(self, images, masks, boxes, image_size=256):
+    def __init__(self, images, masks, boxes, image_size=256, name=None):
         self.images = images
         self.masks = masks
         self.boxes = boxes
         self.image_size = image_size
+        self.name = name
 
     def __len__(self):
         return len(self.images)
 
     def __getitem__(self, i):
-        image, mask = read_image_mask(self.images[i], self.masks[i], self.image_size)
-        bbox = torch.as_tensor(self.boxes[i], dtype=torch.float32).unsqueeze(0)
+        image, mask = read_image_mask(
+            self.images[i], self.masks[i], self.image_size,
+            dataset=self.name)
+        bbox = torch.as_tensor(self.boxes[i], dtype=torch.float32)
         return image, mask, bbox
 
 
@@ -55,7 +61,7 @@ def _collect_split(name, image_size, split, prompt_method='gt', yolo_size='m',
     train_ds, valid_ds, test_ds = get_datasets(
         name=name, image_size=image_size, transform=None)
     ds = {'train': train_ds, 'val': valid_ds, 'test': test_ds}[split]
-    boxes = boxes_for_images(
+    boxes = all_boxes_for_images(
         ds.images, prompt_method=prompt_method, yolo_size=yolo_size,
         source=source_name if source_name is not None else name,
         target=name, image_size=image_size,
@@ -75,15 +81,19 @@ def get_sam_novel2_loaders(source_name, image_size, batch_size, num_workers,
     print(f'Dataset: {source_name} | Source val: {len(val_imgs)}')
 
     train_dataset = SamNovel2Dataset(
-        train_imgs, train_masks, train_boxes, image_size=image_size)
+        train_imgs, train_masks, train_boxes, image_size=image_size,
+        name=source_name)
     val_dataset = SamNovel2Dataset(
-        val_imgs, val_masks, val_boxes, image_size=image_size)
+        val_imgs, val_masks, val_boxes, image_size=image_size,
+        name=source_name)
 
     train_loader = _make_loader(train_dataset, batch_size, shuffle=True,
                                 num_workers=num_workers, pin_memory=pin_memory,
-                                drop_last=True)
+                                drop_last=True,
+                                collate_fn=collate_prompt_batch)
     val_loader = _make_loader(val_dataset, batch_size, shuffle=False,
-                              num_workers=num_workers, pin_memory=pin_memory)
+                              num_workers=num_workers, pin_memory=pin_memory,
+                              collate_fn=collate_prompt_batch)
     return train_loader, val_loader
 
 
@@ -94,7 +104,9 @@ def get_sam_novel2_target_loader(target_name, image_size, batch_size,
     """Target loader with box prompts (split='test' by default)."""
     imgs, masks, boxes = _collect_split(
         target_name, image_size, split, prompt_method, yolo_size, source_name)
-    dataset = SamNovel2Dataset(imgs, masks, boxes, image_size=image_size)
+    dataset = SamNovel2Dataset(imgs, masks, boxes, image_size=image_size,
+                               name=target_name)
     loader = _make_loader(dataset, batch_size=batch_size, shuffle=False,
-                          num_workers=num_workers, pin_memory=pin_memory)
+                          num_workers=num_workers, pin_memory=pin_memory,
+                          collate_fn=collate_prompt_batch)
     return loader

@@ -1,48 +1,32 @@
 #!/usr/bin/env bash
 # =============================================================================
-# SAM-novel2 study launcher: 3 seeds x one case grid, one GPU.
+# Full benchmark launcher (detached with nohup, 3 seeds in parallel on 1 GPU).
 #
-# One `DG.sam_novel2.main_h` process per seed (STUDY defaults to `hyper_1p`).
-# Each process runs every case of the grid on every source of both combos
-# (in-domain test first, then the two out-of-domain targets):
-#       breast  : BUS_UC, BUSBRA, BUSI_WHU
-#       ovarian : OTU, OVATUS, USOVA
-# i.e. grid_cases x 6 source runs per seed.
+# Stage 1: full SOTA benchmark, all methods EXCEPT sam_novel2
+#   - 19 methods, combos: ovarian / breast (all 6 breast datasets) / thyroid
+#   - seeds 42, 0, 100 -> 3 processes launched simultaneously on ONE GPU
+#   - 100 epochs (override EPOCHS), manual GT multi-box prompts, validation loss-only
+#   - ONLY 3 result files + 3 log files for this stage:
+#       logs_results/results_seed42.json   + logs_results/log_seed42.txt
+#       logs_results/results_seed0.json    + logs_results/log_seed0.txt
+#       logs_results/results_seed100.json  + logs_results/log_seed100.txt
+#   - one checkpoint per method/seed, overwritten across source domains
 #
-# Studies (SAM_NOVEL2_STUDY, see DG/sam_novel2/cases.py):
-#   hyper_1p (default) 25 cases: N x K grid with band amplitude mixing and ONE
-#                      donor image PER SAMPLE shared by every band
-#                      (moe_multi_partner_image=False); no baseline case.
-#   hyper_mp           25 cases: same grid, one donor image PER BAND
-#                      (moe_multi_partner_image=True); no baseline case.
-#   hyper              26 cases: baseline + the same N x K grid, no mixing.
-#   ablation           3 cases: baseline / n24_k3_nomix / n24_k3_mix.
+# Stage 2 (after all 3 Stage-1 seed processes finish): SAM-novel2 ablation
+#   - cases: hyper_sam_lora / hyper_n24_k3_nomix / hyper_n24_k3_mix
+#   - seeds 42, 0, 100 -> 3 processes launched simultaneously on the same GPU
+#   - ADDITIONAL 3 result files + 3 log files for this stage:
+#       logs_results/results_sam_novel2_seed42.json  + logs_results/log_sam_novel2_seed42.txt
+#       logs_results/results_sam_novel2_seed0.json   + logs_results/log_sam_novel2_seed0.txt
+#       logs_results/results_sam_novel2_seed100.json + logs_results/log_sam_novel2_seed100.txt
 #
-# NOTHING here truncates an existing artifact.  Every study writes to its own
-# tag, so in-flight runs are untouched:
-#   logs_results/results_sam_novel2_<TAG>_seed<seed>.json  (new file)
-#   logs_results/log_sam_novel2_<TAG>_seed<seed>.txt       (appended)
-#   weights/sam_novel2/sam_novel2_seed<seed>_best.pth
-#                               (3 files total, one per seed, overwritten on
-#                                every new best validation loss)
-# TAG defaults to STUDY, so hyper_1p never collides with the earlier
-# `multi_partner` / `hyper_mp` / `ablation` runs (their files are untouched;
-# in particular the partial `hyper_mp` run is left on disk as-is).
+# Bootstrap: cd ~ -> cd KhoaVM -> source khoa-env -> cd y_DG.
+# Supervisor runs detached with nohup and cd's to the repo itself.
+# Ctrl-C here stops only tail, not the runs.
 #
-# Settings (all overridable in the environment):
-#   STUDY=hyper_1p            case grid (hyper_1p | hyper_mp | hyper | ablation)
-#   SEEDS="42 0 100"          seeds, one detached process each
-#   DEVICE=cuda:3             physical GPU id (exported as CUDA_DEVICE)
-#   COMBOS="breast,ovarian"   both by default
-#   EPOCHS=<n>                optional; default is the CONFIG value (100)
-#   TAG=<name>                optional override of the artifact tag
-#   EXTRA=<flags>             optional extra CLI flags (none needed today)
-#
-# Bootstrap mirrors the previous launcher: cd ~ -> cd KhoaVM -> source khoa-env
-# -> cd y_DG, then `nohup ... &` so the runs survive a closed terminal/SSH
-# session.  Ctrl-C here stops only the tail, not the runs.
-# Follow: tail -F logs_results/log_sam_novel2_<TAG>_seed*.txt
-# Stop  : pkill -f 'DG[.]sam_novel2[.]main_h'    (does not touch main.py)
+# Follow stage 1: tail -F logs_results/log_seed*.txt
+# Follow stage 2: tail -F logs_results/log_sam_novel2_seed*.txt
+# Stop: pkill -f 'DG[.]sota[.]run_sota|DG[.]sam_novel2[.]main_h'
 # =============================================================================
 set -u
 
@@ -52,33 +36,39 @@ cd KhoaVM || exit 1
 source khoa-env/bin/activate
 cd y_DG || { echo "ERROR: cannot cd to ~/KhoaVM/y_DG"; exit 1; }
 REPO="$PWD"
+
 export PYTHONWARNINGS=ignore
 # .env's CUDA_DEVICE is a PHYSICAL id; do not let the caller mask it.
 unset CUDA_VISIBLE_DEVICES
 
-STUDY="${STUDY:-hyper_1p}"
-SEEDS="${SEEDS:-42 0 100}"
-# ONE GPU: every seed process runs on this same physical device, in parallel.
 DEVICE="${DEVICE:-cuda:3}"
-COMBOS="${COMBOS:-breast,ovarian}"
-TAG="${TAG:-$STUDY}"
+SEEDS="${SEEDS:-42,0,100}"
+SEEDS_CSV="${SEEDS// /,}"
+SEEDS_LIST="${SEEDS_CSV//,/ }"
+COMBOS="${COMBOS:-ovarian,breast,thyroid}"
+EPOCHS="${EPOCHS:-100}"
+PROMPT_METHOD="${PROMPT_METHOD:-gt}"
+SOTA_METHODS="${SOTA_METHODS:-medsam,sammed2d,ultrasam,unet,dualnormalization,mi_segnet,maxstyle,sam,transsam,cosam,nora,dapsam,sammed,desam,masam,samus,sr_sam,bussam,medsa}"
 
-# Reduce allocator fragmentation: several seeds share one GPU.
 export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
 export CUDA_DEVICE="$DEVICE"
-export PROMPT_METHOD="${PROMPT_METHOD:-gt}"
-export SAM_NOVEL2_STUDY="$STUDY"
-export SAM_NOVEL2_COMBOS="$COMBOS"
+export PROMPT_METHOD
+export SOTA_METHODS
+export SOTA_EPOCHS="$EPOCHS"
+export COMBOS
+export EPOCHS
+export SEEDS_CSV
+export SEEDS_LIST
 
 # Absolute output paths so nothing depends on cwd.
 OUT_DIR="${OUT_DIR:-logs_results}"
 case "$OUT_DIR" in /*) ;; *) OUT_DIR="$REPO/$OUT_DIR" ;; esac
 WEIGHTS="${WEIGHTS:-$REPO/weights}"
 WEIGHT_DIR="$WEIGHTS/sam_novel2"
+export OUT_DIR
+export WEIGHTS
+export WEIGHT_DIR
 export SAM_NOVEL2_WEIGHT_DIR="$WEIGHT_DIR"
-if [ -n "${EPOCHS:-}" ]; then
-    export SAM_NOVEL2_EPOCHS="$EPOCHS"
-fi
 
 if ! mkdir -p "$OUT_DIR" "$WEIGHT_DIR"; then
     echo "ERROR: cannot create $OUT_DIR or $WEIGHT_DIR"
@@ -92,29 +82,95 @@ if [ ! -w "$OUT_DIR" ] || [ ! -w "$WEIGHT_DIR" ]; then
 fi
 
 echo "project : $REPO"
-echo "study   : $STUDY"
-echo "device  : $DEVICE (all seeds share it, in parallel)"
+echo "device  : $DEVICE (all 3 seeds share this GPU, in parallel)"
 echo "combos  : $COMBOS"
-echo "seeds   : $SEEDS"
-echo "tag     : $TAG"
-echo "epochs  : ${EPOCHS:-CONFIG default (100)}"
-echo "results : $OUT_DIR/results_sam_novel2_${TAG}_seed<seed>.json"
-echo "logs    : $OUT_DIR/log_sam_novel2_${TAG}_seed<seed>.txt (append)"
-echo "weights : $WEIGHT_DIR"
+echo "seeds   : $SEEDS_CSV"
+echo "epochs  : $EPOCHS"
+echo "prompt  : $PROMPT_METHOD (multi-box GT)"
+echo "stage 1 : full SOTA (19 methods, excluding sam_novel2)"
+echo "methods : $SOTA_METHODS"
+echo "stage 1 files: results_seed<seed>.json | log_seed<seed>.txt"
+echo "stage 2 : SAM-novel2 ablation (baseline / nomix n24k3 / mix 1p n24k3)"
+echo "stage 2 files: results_sam_novel2_seed<seed>.json | log_sam_novel2_seed<seed>.txt"
+echo "weights : per-method weights/<method>/; SAM-novel2 -> $WEIGHT_DIR"
 
-# `touch` does not truncate; `>>` appends to whatever is already there.
-SEED_LOGS=()
-for seed in $SEEDS; do
-    log="$OUT_DIR/log_sam_novel2_${TAG}_seed${seed}.txt"
-    touch "$log"
-    SEED_LOGS+=("$log")
-    SEED="$seed" PYTHONHASHSEED="$seed" \
-    SAM_NOVEL2_RESULTS_FILE="$OUT_DIR/results_sam_novel2_${TAG}_seed${seed}.json" \
-        nohup python3 -u -m DG.sam_novel2.main_h ${EXTRA:-} \
-        < /dev/null >> "$log" 2>&1 &
-    echo "seed $seed started (pid $!) -> $log"
+# One detached supervisor: Stage 1 (3 seeds parallel) -> Stage 2 (3 seeds parallel).
+# Supervisor stdout/stderr goes to /dev/null so no extra log file is created.
+nohup bash -c '
+set -e
+cd "$REPO"
+unset CUDA_VISIBLE_DEVICES
+export CUDA_DEVICE="$DEVICE"
+export PYTORCH_CUDA_ALLOC_CONF="$PYTORCH_CUDA_ALLOC_CONF"
+export PYTHONWARNINGS=ignore
+export PROMPT_METHOD="$PROMPT_METHOD"
+
+PIDS=()
+for seed in $SEEDS_LIST; do
+    seed_log="$OUT_DIR/log_seed${seed}.txt"
+    nohup env \
+        SEED="$seed" \
+        PYTHONHASHSEED="$seed" \
+        SOTA_SEEDS="$seed" \
+        SOTA_LOG_FILE="$seed_log" \
+        SOTA_RESULTS_FILE="$OUT_DIR/results_seed${seed}.json" \
+        SOTA_EPOCHS="$EPOCHS" \
+        PROMPT_METHOD="$PROMPT_METHOD" \
+        CUDA_DEVICE="$DEVICE" \
+        python3 -u -m DG.sota.run_sota \
+            --study none \
+            --combos "$COMBOS" \
+            --methods "$SOTA_METHODS" \
+        > "$seed_log" 2>&1 &
+    PIDS+=("$!")
 done
+FAILED=0
+for pid in "${PIDS[@]}"; do
+    if ! wait "$pid"; then
+        FAILED=1
+    fi
+done
+if [ "$FAILED" -ne 0 ]; then
+    FIRST_SEED="${SEEDS_LIST%% *}"
+    echo "STAGE 1 FAILED: at least one seed process exited non-zero" >> "$OUT_DIR/log_seed${FIRST_SEED}.txt"
+    exit 1
+fi
 
-echo "Follow: tail -F $OUT_DIR/log_sam_novel2_${TAG}_seed*.txt"
-echo "Stop  : pkill -f 'DG[.]sam_novel2[.]main_h'   (main.py is unaffected)"
+PIDS=()
+for seed in $SEEDS_LIST; do
+    nohup env \
+        SEED="$seed" \
+        PYTHONHASHSEED="$seed" \
+        CUDA_DEVICE="$DEVICE" \
+        PROMPT_METHOD="$PROMPT_METHOD" \
+        SAM_NOVEL2_STUDY=ablation \
+        SAM_NOVEL2_COMBOS="$COMBOS" \
+        SAM_NOVEL2_EPOCHS="$EPOCHS" \
+        SAM_NOVEL2_RESULTS_FILE="$OUT_DIR/results_sam_novel2_seed${seed}.json" \
+        SAM_NOVEL2_WEIGHT_DIR="$WEIGHT_DIR" \
+        python3 -u -m DG.sam_novel2.main_h \
+        > "$OUT_DIR/log_sam_novel2_seed${seed}.txt" 2>&1 &
+    PIDS+=("$!")
+done
+FAILED=0
+for pid in "${PIDS[@]}"; do
+    if ! wait "$pid"; then
+        FAILED=1
+    fi
+done
+if [ "$FAILED" -ne 0 ]; then
+    FIRST_SEED="${SEEDS_LIST%% *}"
+    echo "STAGE 2 FAILED: at least one seed process exited non-zero" >> "$OUT_DIR/log_sam_novel2_seed${FIRST_SEED}.txt"
+    exit 1
+fi
+' < /dev/null > /dev/null 2>&1 &
+
+echo "Supervisor started (pid $!)"
+echo "Follow stage 1: tail -F $OUT_DIR/log_seed*.txt"
+echo "Follow stage 2: tail -F $OUT_DIR/log_sam_novel2_seed*.txt"
+echo "Stop  : pkill -f 'DG[.]sota[.]run_sota|DG[.]sam_novel2[.]main_h'"
+SEED_LOGS=()
+for seed in $SEEDS_LIST; do
+    SEED_LOGS+=("$OUT_DIR/log_seed${seed}.txt")
+done
 tail -F "${SEED_LOGS[@]}"

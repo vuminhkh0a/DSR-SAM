@@ -71,13 +71,6 @@ def validate_epoch(model, loader, device, criterion):
         probs = torch.sigmoid(logits.float())
 
         running_loss += (0.5 * F.binary_cross_entropy(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
-        results = metric_dice_iou_prec_rec_hd95(y_pred=probs, y_true=masks,
-                                                with_hd95=True, threshold=0.5)
-        running_dice += results['dice']
-        running_iou += results['iou']
-        running_precision += results['precision']
-        running_recall += results['recall']
-        running_hd95 += results['hd95']
 
     n = max(len(loader), 1)
     return (running_loss / n, running_dice / n * 100, running_iou / n * 100,
@@ -101,7 +94,7 @@ def train_unet(model, train_loader, val_loader, device, cfg):
                               weight_decay=cfg['weight_decay'],
                               momentum=cfg['momentum'])
     scheduler = optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer, 'max', patience=cfg['plateau_patience'])
+        optimizer, 'min', patience=cfg['plateau_patience'])
 
     best_val_loss = float('inf')
     epochs_no_improve = 0
@@ -118,7 +111,7 @@ def train_unet(model, train_loader, val_loader, device, cfg):
                                      criterion)
         (val_epoch_loss, val_dice, val_iou, val_prec, val_rec,
          val_hd95) = validate_epoch(model, val_loader, device, criterion)
-        scheduler.step(val_dice / 100.0)
+        scheduler.step(val_epoch_loss)
 
         is_best = val_epoch_loss < best_val_loss
         prev_str = f'{best_val_loss:.4f}' if best_val_loss != float('inf') else 'N/A'

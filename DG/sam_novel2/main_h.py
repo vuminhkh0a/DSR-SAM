@@ -52,7 +52,7 @@ if STUDY not in STUDIES:
                      f"got {STUDY!r}")
 RESULTS_FILE = os.environ.get(
     'SAM_NOVEL2_RESULTS_FILE',
-    f'logs_results/results_sam_novel2_{STUDY}_seed{ENV_SEED}.json')
+    f'logs_results/results_sam_novel2_seed{ENV_SEED}.json')
 WEIGHT_DIR = os.environ.get(
     'SAM_NOVEL2_WEIGHT_DIR', os.path.join('weights', 'sam_novel2'))
 

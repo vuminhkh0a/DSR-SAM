@@ -32,7 +32,7 @@ def run_single_source(source, targets, cfg, runner):
     # sources (same reproducibility policy as DSR-SAM).
     set_seed(cfg.get('seed', 42))
     cfg['model_dir'] = 'weights/sr_sam/'
-    cfg['prefix'] = f'{cfg["model_type"]}_sr_sam_s_{source}'
+    cfg['prefix'] = f'{cfg["model_type"]}_sr_sam_seed{cfg.get("seed", 42)}'
 
     print(f'\n{"="*70}')
     print('TRAINING')

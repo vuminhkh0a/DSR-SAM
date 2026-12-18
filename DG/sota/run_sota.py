@@ -41,6 +41,7 @@ Stop:     pkill -f 'DG[.]sota[.]run_sota'
 """
 
 import argparse
+import contextlib
 import datetime
 import glob
 import importlib
@@ -117,6 +118,33 @@ def _stdout_is_log_file():
     except (OSError, AttributeError, ValueError):
         return False
     return (out.st_dev, out.st_ino) == (log.st_dev, log.st_ino)
+
+
+class _Tee:
+    """Write to multiple text streams (used for per-method/seed logs)."""
+    def __init__(self, *streams):
+        self.streams = streams
+
+    def write(self, data):
+        for stream in self.streams:
+            stream.write(data)
+        return len(data)
+
+    def flush(self):
+        for stream in self.streams:
+            stream.flush()
+
+
+@contextlib.contextmanager
+def _tee_stdout(path):
+    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+    with open(path, 'a', encoding='utf-8') as f:
+        old_stdout = sys.stdout
+        sys.stdout = _Tee(old_stdout, f)
+        try:
+            yield
+        finally:
+            sys.stdout = old_stdout
 
 
 def reset_log(tag='sota'):
@@ -196,8 +224,10 @@ AUTO_PROMPT_METHODS = {
 # Each combo is an independent leave-one-out benchmark.
 DATASET_COMBOS = {
     'ovarian': ('OTU', 'OVATUS', 'USOVA'),
-    'breast': ('BUS_UC', 'BUSBRA', 'BUSI_WHU'),
+    'breast': ('BUS_UC', 'BUSBRA', 'BUSI_WHU', 'BUSI', 'BrEaST', 'BUS_UCLM'),
+    'thyroid': ('TN3K', 'DDTI', 'TNUI'),
 }
+DEFAULT_COMBOS = ('ovarian', 'breast', 'thyroid')
 ALL_DATASETS = [d for domains in DATASET_COMBOS.values() for d in domains]
 
 # Optional external restriction on source domains. The CLI --datasets /
@@ -293,32 +323,40 @@ def _clean_known_extras(method, sources):
             print(f'#   - {path}')
 
 
-def _verify_weights(method, cfg, sources, last_seed_start):
-    """Check the expected 3 best files exist and were written by the last seed."""
-    paths = [_expected_best_path(method, cfg, src) for src in sources]
-    missing = [p for p in paths if not os.path.exists(p)]
-    stale = [p for p in paths
-             if os.path.exists(p) and os.path.getmtime(p) < last_seed_start]
+def _verify_weights(method, cfg, sources, seed_starts):
+    """Check one seed checkpoint per seed exists (3 files per method)."""
+    weight_dir = _weight_dir(method)
+    paths = []
+    missing = []
+    stale = []
+    for seed in SEEDS:
+        matches = sorted(glob.glob(os.path.join(weight_dir,
+                                                f'*seed{seed}*_best.pth')))
+        if not matches:
+            missing.append(f'seed{seed}: no *seed{seed}*_best.pth in {weight_dir}')
+        else:
+            for p in matches:
+                if os.path.getmtime(p) < seed_starts[seed]:
+                    stale.append(p)
+            paths.extend(matches)
     extras = []
-    for source in sources:
-        for pattern in (f'*_s_{source}_last.pth',
-                        f'*_s_{source}_experiment_epoch_*.pth'):
-            extras.extend(glob.glob(os.path.join(_weight_dir(method), pattern)))
+    for pattern in ('*_last.pth', '*_experiment_epoch_*.pth'):
+        extras.extend(glob.glob(os.path.join(weight_dir, pattern)))
 
-    print(f'# {method}: weight check')
+    print(f'# {method}: weight check (3 seed files per method)')
     for path in paths:
         print(f'#   best: {path}')
     if missing:
         print(f'#   MISSING: {missing}')
     if stale:
-        print(f'#   NOT WRITTEN BY SEED {SEEDS[-1]}: {stale}')
+        print(f'#   NOT WRITTEN IN THIS SEED RUN: {stale}')
     if extras:
         print(f'#   EXTRA last/experiment files: {extras}')
     if missing or stale or extras:
         raise RuntimeError(
             f'{method}: weight check failed (missing={missing}, '
             f'stale={stale}, extras={extras})')
-    print(f'#   OK: {len(paths)} best file(s), last writer seed {SEEDS[-1]}')
+    print(f'#   OK: {len(paths)} best file(s) across seeds {list(SEEDS)}')
 
 
 def _csv_list(value):
@@ -390,7 +428,7 @@ def parse_combos_argv(argv=None):
     elif os.environ.get('SOTA_COMBOS'):
         selected = _csv_list(os.environ['SOTA_COMBOS'])
     else:
-        selected = list(DATASET_COMBOS)
+        selected = list(DEFAULT_COMBOS)
     unknown = [c for c in selected if c not in DATASET_COMBOS]
     if unknown:
         raise SystemExit(f'Unknown combo(s): {unknown}. '
@@ -414,10 +452,8 @@ def _runs_for(module, combo_domains, sources):
             for src in combo_domains if src in selected]
 
 
-def _run_sam_novel2(module, datasets):
+def _run_sam_novel2(module, datasets, combo=None, combo_domains=None):
     """Run the proposed SAM-novel2 model (combo-aware signature)."""
-    from DG.sam_novel2.data import DATASET_COMBOS, combo_runs
-
     base_cfg = dict(module.CONFIG)
     # SOTA default for the proposed model (mirrors DG/sam_novel2/main.py).
     base_cfg['moe_num_experts'] = 24
@@ -432,11 +468,21 @@ def _run_sam_novel2(module, datasets):
     module.RESULTS_FILE = metrics_utils.RESULT_FILE
 
     runs = []
-    for combo, domains in DATASET_COMBOS.items():
-        if not any(d in datasets for d in domains):
-            continue
-        runs += [(combo, source, targets) for source, targets in combo_runs(combo)
-                 if source in datasets]
+    if combo is not None and combo_domains is not None:
+        domains = list(combo_domains)
+        for source in domains:
+            if source not in datasets:
+                continue
+            targets = [source] + [d for d in domains if d != source]
+            runs.append((combo, source, targets))
+    else:
+        from DG.sam_novel2.data import DATASET_COMBOS, combo_runs
+        for combo_name, domains in DATASET_COMBOS.items():
+            if not any(d in datasets for d in domains):
+                continue
+            runs += [(combo_name, source, targets)
+                     for source, targets in combo_runs(combo_name)
+                     if source in datasets]
     if not runs:
         print(f'# {SAM_NOVEL2}: no (combo, source) runs for datasets={datasets}; skipping.')
         return
@@ -464,12 +510,13 @@ def _run_sam_novel2(module, datasets):
         metrics_utils.RESULT_SUFFIX = ''
 
 
-def run_method(name, sources, combo_domains):
+def run_method(name, sources, combo_domains, combo=None):
     module_name, overrides = LOOKUP[name]
     module = importlib.import_module(module_name)
 
     if name == SAM_NOVEL2:
-        _run_sam_novel2(module, sources)
+        _run_sam_novel2(module, sources, combo=combo,
+                        combo_domains=combo_domains)
         return
 
     is_trainable = hasattr(module, 'run_single_source')
@@ -520,6 +567,8 @@ def run_method(name, sources, combo_domains):
             cfg['seed'] = seed
             set_seed(seed)
             metrics_utils.RESULT_SUFFIX = f'_{PROMPT_TAG}_seed{seed}'
+            metrics_utils.RESULT_FILE = _project_path(
+                os.path.join('logs_results', f'results_seed{seed}.json'))
             runner = SequentialDomainRunner(
                 device=device,
                 generator=get_generator(seed),
@@ -547,7 +596,7 @@ def run_method(name, sources, combo_domains):
                     module.run_single_source(source, targets, cfg, runner)
 
         if is_trainable:
-            _verify_weights(name, base_cfg, sources, seed_start[SEEDS[-1]])
+            _verify_weights(name, base_cfg, sources, seed_start)
         else:
             print(f'# {name}: zero-shot; no weight files written.')
     finally:
@@ -770,7 +819,7 @@ def main(argv=None):
             print(f'{"#" * 70}')
             sys.stdout.flush()
             try:
-                run_method(name, sources, combo_domains)
+                run_method(name, sources, combo_domains, combo=combo)
             except KeyboardInterrupt:
                 raise
             except Exception as exc:

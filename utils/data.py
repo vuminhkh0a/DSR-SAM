@@ -5,6 +5,7 @@ import json
 import torch
 from torch.utils.data import Dataset, DataLoader
 import albumentations as A
+from utils.data_io import binarize_mask
 from utils.seed import *
 
 set_seed()
@@ -52,7 +53,7 @@ class Custom_Dataset(Dataset):
         image = cv2.resize(cv2.cvtColor(cv2.imread(image_path, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB), (self.image_size, self.image_size)) / 255.0
         mask_path = self.masks[i]
         mask = cv2.resize(cv2.imread(mask_path, cv2.IMREAD_GRAYSCALE), (self.image_size, self.image_size), interpolation=cv2.INTER_NEAREST)
-        mask = np.expand_dims(np.where(mask == 0, 0.0, 1.0), -1)
+        mask = np.expand_dims(binarize_mask(mask, self.name), -1)
 
         if self.transform:
             aug = self.transform(image=image.astype(np.float32), mask=mask.astype(np.float32))
@@ -83,6 +84,9 @@ def _filter_blank_pairs(imgs, masks):
         kept_imgs.append(img_p)
         kept_masks.append(mask_p)
     return kept_imgs, kept_masks, n_skipped
+
+
+_NEW_DATASET_NAMES = ('TN3K', 'DDTI', 'TNUI', 'BUSI', 'BrEaST', 'BUS_UCLM')
 
 
 def get_datasets(name, image_size, transform, filter_blank_gt=True):
@@ -207,6 +211,48 @@ def get_datasets(name, image_size, transform, filter_blank_gt=True):
         print(f"Dataset: {name} | Training data: {len(train_x)} | Validation data: {len(valid_x)} | Testing data: {len(test_x)}")
         return train_dataset, valid_dataset, test_dataset
 
+    elif name in _NEW_DATASET_NAMES:
+        KHOAVM = '/mnt/nvme0/home/utbt/KhoaVM'
+        with open(os.path.join(KHOAVM, 'splits', f'{name}.json'), 'r', encoding='utf-8') as f:
+            manifest = json.load(f)
+
+        # Fixed train/val/test split stored in the manifest by
+        # tools/make_new_splits.py (seed 42, 70/15/15). Like the old breast
+        # manifests, the loader reads this fixed split and never re-splits
+        # based on the runtime/training seed.
+        labels = {}
+        for split_key, xs, ys in (('train', train_x, train_y),
+                                  ('val', valid_x, valid_y),
+                                  ('test', test_x, test_y)):
+            for rec in manifest['split'][split_key]:
+                xs.append(os.path.join(KHOAVM, rec['image']))
+                ys.append(os.path.join(KHOAVM, rec['mask']))
+                labels[xs[-1]] = rec.get('label')
+
+        if filter_blank_gt:
+            train_x, train_y, n_tr = _filter_blank_pairs(train_x, train_y)
+            valid_x, valid_y, n_va = _filter_blank_pairs(valid_x, valid_y)
+            test_x, test_y, n_te = _filter_blank_pairs(test_x, test_y)
+            if n_tr or n_va or n_te:
+                print(f"Dataset: {name} | skipped blank-GT samples "
+                      f"(train={n_tr}, val={n_va}, test={n_te})")
+
+        train_labels = [labels[p] for p in train_x]
+        valid_labels = [labels[p] for p in valid_x]
+        test_labels = [labels[p] for p in test_x]
+
+        train_dataset = Custom_Dataset(images=train_x, masks=train_y, name=name,
+                                       image_size=image_size, transform=transform,
+                                       labels=train_labels)
+        valid_dataset = Custom_Dataset(images=valid_x, masks=valid_y, name=name,
+                                       image_size=image_size, transform=False,
+                                       labels=valid_labels)
+        test_dataset = Custom_Dataset(images=test_x, masks=test_y, name=name,
+                                      image_size=image_size, transform=False,
+                                      labels=test_labels)
+        print(f"Dataset: {name} | Training data: {len(train_x)} | Validation data: {len(valid_x)} | Testing data: {len(test_x)}")
+        return train_dataset, valid_dataset, test_dataset
+
     
     print(f"Dataset: {name} | Training data: {len(train_x)} | Validation data: {len(valid_x)} | Testing data: {len(test_x)}")
 
@@ -223,13 +269,14 @@ class _SourceValDataset(Dataset):
         self.images = valid_ds.images
         self.masks = valid_ds.masks
         self.image_size = image_size
+        self.name = source_name
 
     def __len__(self):
         return len(self.images)
 
     def __getitem__(self, i):
         from utils.data_io import read_image_mask
-        return read_image_mask(self.images[i], self.masks[i], self.image_size)
+        return read_image_mask(self.images[i], self.masks[i], self.image_size, dataset=self.name)
 
 
 class _TargetDataset(Dataset):
@@ -238,13 +285,14 @@ class _TargetDataset(Dataset):
         self.images = test_ds.images
         self.masks = test_ds.masks
         self.image_size = image_size
+        self.name = target_name
 
     def __len__(self):
         return len(self.images)
 
     def __getitem__(self, i):
         from utils.data_io import read_image_mask
-        return read_image_mask(self.images[i], self.masks[i], self.image_size)
+        return read_image_mask(self.images[i], self.masks[i], self.image_size, dataset=self.name)
 
 
 def get_source_val_loader(source_name, image_size, batch_size, num_workers, pin_memory):

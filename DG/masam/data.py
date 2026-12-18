@@ -27,7 +27,7 @@ from torch.utils.data import Dataset
 
 from utils.data import _make_loader, get_datasets
 from utils.data_io import read_image_mask
-from utils.prompts import boxes_for_images
+from utils.prompts import all_boxes_for_images, collate_prompt_batch
 
 # ============================================================
 # Bounding-box transforms (repo datasets/dataset_bbox.py)
@@ -178,23 +178,25 @@ def scale(img, label, v):
     return img, label
 
 
-def random_rot_flip(image, label, bbox):
+def random_rot_flip(image, label, bboxes):
     k = np.random.randint(0, 4)
     image = np.rot90(image, k, axes=(0, 1))
     label = np.rot90(label, k, axes=(0, 1))
     axis = np.random.randint(0, 2)
     image = np.flip(image, axis=axis).copy()
     label = np.flip(label, axis=axis).copy()
-    new_bbox = transform_bounding_box(bbox, image.shape[:2], k, axis)
-    return image, label, new_bbox
+    new_bboxes = [transform_bounding_box(b, image.shape[:2], k, axis)
+                  for b in bboxes]
+    return image, label, new_bboxes
 
 
-def random_rotate(image, label, bbox):
+def random_rotate(image, label, bboxes):
     angle = np.random.randint(-15, 15)
     image = ndimage.rotate(image, angle, order=0, reshape=False)
     label = ndimage.rotate(label, angle, order=0, reshape=False)
-    new_bbox = rotate_bounding_box(bbox, angle, image.shape[:2])
-    return image, label, new_bbox
+    new_bboxes = [rotate_bounding_box(b, angle, image.shape[:2])
+                  for b in bboxes]
+    return image, label, new_bboxes
 
 
 class RandomGenerator(object):
@@ -249,7 +251,7 @@ class RandomGenerator(object):
 class MASAMDataset(Dataset):
     """Multi-source dataset with MA-SAM augmentation and box prompts.
 
-    Returns (image [3,H,W], mask [1,H,W], bbox [1,4]) per slice.
+    Returns (image [3,H,W], mask [1,H,W], bbox [N,4]) per slice.
     """
 
     def __init__(self, images, masks, boxes, image_size=256, augment=True):
@@ -267,31 +269,31 @@ class MASAMDataset(Dataset):
         image, mask = read_image_mask(self.images[i], self.masks[i], self.image_size)
         image = image.permute(1, 2, 0).numpy()  # [H, W, 3] float [0,1]
         mask = mask[0].numpy()                  # [H, W] float {0,1}
-        bbox = list(self.boxes[i])
+        bboxes = [list(b) for b in self.boxes[i]]
 
         if self.transform is not None:
-            image, mask, bbox = self.transform(image, mask, bbox)
+            image, mask, bboxes = self.transform(image, mask, bboxes)
 
         image = torch.from_numpy(image.astype(np.float32)).permute(2, 0, 1)  # [3,H,W]
         mask = torch.from_numpy(mask.astype(np.float32)).unsqueeze(0)        # [1,H,W]
-        bbox = torch.as_tensor(bbox, dtype=torch.float32).unsqueeze(0)       # [1,4]
+        bbox = torch.as_tensor(bboxes, dtype=torch.float32)                  # [N,4]
         return image, mask, bbox
 
 
 def _collect_source(name, image_size, prompt_method='gt', yolo_size='m'):
     """Returns (images, masks, boxes) for the train split of one source."""
     train_ds, _, _ = get_datasets(name=name, image_size=image_size, transform=None)
-    boxes = boxes_for_images(train_ds.images, prompt_method=prompt_method,
-                             yolo_size=yolo_size, source=name, target=name,
-                             image_size=image_size)
+    boxes = all_boxes_for_images(train_ds.images, prompt_method=prompt_method,
+                                 yolo_size=yolo_size, source=name, target=name,
+                                 image_size=image_size)
     return train_ds.images, train_ds.masks, boxes
 
 
 def _collect_val(name, image_size, prompt_method='gt', yolo_size='m'):
     _, valid_ds, _ = get_datasets(name=name, image_size=image_size, transform=None)
-    boxes = boxes_for_images(valid_ds.images, prompt_method=prompt_method,
-                             yolo_size=yolo_size, source=name, target=name,
-                             image_size=image_size)
+    boxes = all_boxes_for_images(valid_ds.images, prompt_method=prompt_method,
+                                 yolo_size=yolo_size, source=name, target=name,
+                                 image_size=image_size)
     return valid_ds.images, valid_ds.masks, boxes
 
 
@@ -320,9 +322,11 @@ def get_masam_loaders(source_names, image_size, batch_size, num_workers,
 
     train_loader = _make_loader(train_dataset, batch_size, shuffle=True,
                                 num_workers=num_workers, pin_memory=pin_memory,
-                                drop_last=True)
+                                drop_last=True,
+                                collate_fn=collate_prompt_batch)
     val_loader = _make_loader(val_dataset, batch_size, shuffle=False,
-                              num_workers=num_workers, pin_memory=pin_memory)
+                              num_workers=num_workers, pin_memory=pin_memory,
+                              collate_fn=collate_prompt_batch)
     return train_loader, val_loader
 
 
@@ -331,12 +335,13 @@ def get_masam_target_loader(target_name, image_size, batch_size, num_workers,
                             yolo_size='m', source_name=None):
     """Target loader with box prompts (split='test' by default)."""
     _, _, test_ds = get_datasets(name=target_name, image_size=image_size, transform=None)
-    boxes = boxes_for_images(test_ds.images, prompt_method=prompt_method,
-                             yolo_size=yolo_size,
-                             source=source_name if source_name is not None else target_name,
-                             target=target_name, image_size=image_size)
+    boxes = all_boxes_for_images(test_ds.images, prompt_method=prompt_method,
+                                 yolo_size=yolo_size,
+                                 source=source_name if source_name is not None else target_name,
+                                 target=target_name, image_size=image_size)
     dataset = MASAMDataset(test_ds.images, test_ds.masks, boxes,
                            image_size=image_size, augment=False)
     loader = _make_loader(dataset, batch_size=batch_size, shuffle=False,
-                          num_workers=num_workers, pin_memory=pin_memory)
+                          num_workers=num_workers, pin_memory=pin_memory,
+                          collate_fn=collate_prompt_batch)
     return loader

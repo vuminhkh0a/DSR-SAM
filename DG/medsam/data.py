@@ -12,10 +12,10 @@ from torch.utils.data import Dataset
 
 from utils.data import _make_loader, get_datasets
 from utils.data_io import read_image_mask
-from utils.prompts import boxes_for_images
+from utils.prompts import all_boxes_for_images, collate_prompt_batch
 
 class MedSAMBoxDataset(Dataset):
-    """Returns (image [3,H,W], mask [1,H,W], bbox [4]) per slice; missing
+    """Returns (image [3,H,W], mask [1,H,W], bbox [N,4]) per slice; missing
     boxes fall back to the full image."""
 
     def __init__(self, images, masks, image_size=256, boxes=None):
@@ -23,8 +23,8 @@ class MedSAMBoxDataset(Dataset):
         self.masks = masks
         self.image_size = image_size
         if boxes is None:
-            boxes = [[0, 0, image_size, image_size]] * len(images)
-        self.boxes = [list(b) for b in boxes]
+            boxes = [[[0, 0, image_size, image_size]] for _ in images]
+        self.boxes = [[list(b) for b in bs] for bs in boxes]
 
     def __len__(self):
         return len(self.images)
@@ -49,11 +49,12 @@ def get_medsam_target_loader(target_name, image_size, batch_size,
                              prompt_method='gt', yolo_size='m', source_name=None):
     """Target loader with standard box prompts (split='test')."""
     imgs, masks = _collect_split(target_name, image_size, split)
-    boxes = boxes_for_images(
+    boxes = all_boxes_for_images(
         imgs, prompt_method=prompt_method, yolo_size=yolo_size,
         source=source_name if source_name is not None else target_name,
         target=target_name, image_size=image_size,
     )
     dataset = MedSAMBoxDataset(imgs, masks, image_size=image_size, boxes=boxes)
     return _make_loader(dataset, batch_size=batch_size, shuffle=False,
-                        num_workers=num_workers, pin_memory=pin_memory)
+                        num_workers=num_workers, pin_memory=pin_memory,
+                        collate_fn=collate_prompt_batch)

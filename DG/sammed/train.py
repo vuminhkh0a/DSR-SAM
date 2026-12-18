@@ -97,13 +97,6 @@ def validate_resnet(model, loader, device):
             _, preds = model(images)
             preds = torch.sigmoid(preds)
             val_loss += val_loss_bce_dice(preds, masks).item()
-            results = metric_dice_iou_prec_rec_hd95(
-                y_pred=preds, y_true=masks, with_hd95=True, threshold=0.5)
-            running_dice += results['dice']
-            running_iou += results['iou']
-            running_precision += results['precision']
-            running_recall += results['recall']
-            running_hd95 += results['hd95']
     n = len(loader)
     return (val_loss / n,
             running_dice / n * 100, running_iou / n * 100,
@@ -262,14 +255,6 @@ def validate_epoch_sam(model, loader, device):
                 model, images, masks, boxes, device)
             val_loss += val_loss_bce_dice(
                 torch.sigmoid(predicted_masks.float()), merged_masks.float()).item()
-            results = metric_dice_iou_prec_rec_hd95(
-                y_pred=torch.sigmoid(predicted_masks.float()), y_true=merged_masks.float(),
-                with_hd95=True, threshold=0.5)
-            running_dice += results['dice']
-            running_iou += results['iou']
-            running_precision += results['precision']
-            running_recall += results['recall']
-            running_hd95 += results['hd95']
     n = len(loader)
     return (val_loss / n,
             running_dice / n * 100, running_iou / n * 100,

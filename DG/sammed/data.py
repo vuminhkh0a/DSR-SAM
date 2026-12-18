@@ -52,9 +52,11 @@ def preprocess_image(image):
     return image / 255.0
 
 
-def box_save_dir(src_name, dst_name, thresh):
-    return os.path.join(BOX_ROOT, f'src_domain_idx_{src_name}_{int(thresh * 100)}',
-                        dst_name)
+def box_save_dir(src_name, dst_name, thresh, seed=None):
+    root = f'src_domain_idx_{src_name}_{int(thresh * 100)}'
+    if seed is not None:
+        root = f'{root}_seed{seed}'
+    return os.path.join(BOX_ROOT, root, dst_name)
 
 
 class SAMMedDataset(Dataset):

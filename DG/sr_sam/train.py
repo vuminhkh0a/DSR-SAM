@@ -132,13 +132,6 @@ def validate_epoch(model, loader, device):
         # released); use the benchmark convention (bce + dice) / 2.
         running_loss += ((F.binary_cross_entropy(probs, masks) + loss_dice(probs, masks)) / 2).item()
 
-        results = metric_dice_iou_prec_rec_hd95(y_pred=probs, y_true=masks,
-                                                with_hd95=True, threshold=0.5)
-        running_dice += results['dice']
-        running_iou += results['iou']
-        running_precision += results['precision']
-        running_recall += results['recall']
-        running_hd95 += results['hd95']
 
     n = len(loader)
     return (running_loss / n, running_dice / n * 100, running_iou / n * 100,

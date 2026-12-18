@@ -36,7 +36,7 @@ def run_single_source(source, targets, cfg, runner):
     # sources (same reproducibility policy as DSR-SAM).
     set_seed(cfg.get('seed', 42))
     cfg['model_dir'] = 'weights/maxstyle/'
-    cfg['prefix'] = f'maxstyle_s_{source}'
+    cfg['prefix'] = f'maxstyle_seed{cfg.get("seed", 42)}'
 
     print(f'\n{"="*70}')
     print('TRAINING')

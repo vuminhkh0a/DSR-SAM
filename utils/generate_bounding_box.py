@@ -6,8 +6,12 @@ import cv2
 import numpy as np
 from utils.data_io import load_mask
 
+KHOAVM = '/mnt/nvme0/home/utbt/KhoaVM'
+NEW_DATASETS = ('TN3K', 'DDTI', 'TNUI', 'BUSI', 'BrEaST', 'BUS_UCLM')
 
-def extract_boxes_from_mask(mask_path, image_size=256, tightness=0.1):
+
+def extract_boxes_from_mask(mask_path, image_size=256, tightness=0.1,
+                            dataset=None):
     """Read a 1-channel ground-truth mask with utils/data_io.load_mask and extract one
     bounding box [x_low, y_low, x_high, y_high] (SAM order) per connected region.
 
@@ -18,11 +22,13 @@ def extract_boxes_from_mask(mask_path, image_size=256, tightness=0.1):
         tightness (float): box area is enlarged by tightness * 100 % around the
                            region center (e.g. 0.1 -> 10% larger area). 0 keeps the
                            tight bounding box.
+        dataset (str|None): dataset name used to pick its mask threshold
+                            (e.g. TN3K -> >127; default None keeps legacy >0).
 
     Returns:
         list of [x_low, y_low, x_high, y_high] boxes, one per connected region.
     """
-    mask = load_mask(mask_path, image_size)
+    mask = load_mask(mask_path, image_size, dataset=dataset)
     mask = (mask > 0).astype(np.uint8)
 
     num_labels, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
@@ -56,10 +62,61 @@ def extract_boxes_from_mask(mask_path, image_size=256, tightness=0.1):
     return boxes
 
 
-def main(tightness=0.1, image_size=256,
-         output_path=os.path.join('box_coords', 'box_coords.json')):
-    result = {}
+def new_dataset_entries(name, image_size=256, tightness=0.1):
+    """Build GT box entries for one new dataset from its fixed manifest."""
+    manifest_path = os.path.join(KHOAVM, 'splits', f'{name}.json')
+    with open(manifest_path, 'r', encoding='utf-8') as f:
+        manifest = json.load(f)
+    entries = []
+    seen = set()
+    for split_rows in manifest['split'].values():
+        for rec in split_rows:
+            image_rel = rec['image']
+            mask_rel = rec['mask']
+            image_path = (image_rel if os.path.isabs(image_rel)
+                          else os.path.join(KHOAVM, image_rel))
+            mask_path = (mask_rel if os.path.isabs(mask_rel)
+                         else os.path.join(KHOAVM, mask_rel))
+            if image_path in seen:
+                continue
+            seen.add(image_path)
+            entries.append({
+                'image': image_path,
+                'mask': mask_path,
+                'boxes': extract_boxes_from_mask(
+                    mask_path, image_size, tightness, dataset=name),
+            })
+    return entries
 
+
+def main(tightness=0.1, image_size=256,
+         output_path=os.path.join('box_coords', 'box_coords.json'),
+         new_only=False):
+    if new_only:
+        if not os.path.isfile(output_path):
+            raise FileNotFoundError(
+                f'--new-only requires an existing box file: {output_path}')
+        with open(output_path, 'r', encoding='utf-8') as f:
+            result = json.load(f)
+    else:
+        result = {}
+        _build_old_entries(result, tightness, image_size)
+
+    for name in NEW_DATASETS:
+        result[name] = new_dataset_entries(name, image_size, tightness)
+
+    out_dir = os.path.dirname(os.path.abspath(output_path))
+    os.makedirs(out_dir, exist_ok=True)
+    with open(output_path, 'w', encoding='utf-8') as f:
+        json.dump(result, f, indent=2)
+
+    for name, entries in result.items():
+        n_boxes = sum(len(e['boxes']) for e in entries)
+        n_empty = sum(1 for e in entries if not e['boxes'])
+        print(f"{name}: {len(entries)} masks, {n_boxes} boxes, {n_empty} empty masks")
+
+
+def _build_old_entries(result, tightness, image_size):
     otu2d_path = '/mnt/nvme0/home/utbt/KhoaVM/OTU-2D-Dataset/OTU_2D/'
     otu2d_json = '/mnt/nvme0/home/utbt/KhoaVM/OTU-2D-Dataset/OTU_2D_850-150-469.json'
     with open(otu2d_json, 'r') as f:
@@ -109,16 +166,6 @@ def main(tightness=0.1, image_size=256,
         })
     result['OVATUS'] = ovatus_entries
 
-    out_dir = os.path.dirname(os.path.abspath(output_path))
-    os.makedirs(out_dir, exist_ok=True)
-    with open(output_path, 'w') as f:
-        json.dump(result, f, indent=2)
-
-    for name, entries in result.items():
-        n_boxes = sum(len(e['boxes']) for e in entries)
-        n_empty = sum(1 for e in entries if not e['boxes'])
-        print(f"{name}: {len(entries)} masks, {n_boxes} boxes, {n_empty} empty masks")
-
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Extract SAM bounding boxes from ground-truth masks')
@@ -128,8 +175,13 @@ if __name__ == '__main__':
         '--output', type=str,
         default=os.path.join('box_coords', 'box_coords.json'),
         help='output json path')
+    parser.add_argument(
+        '--new-only', action='store_true',
+        help='update only the six new dataset keys in an existing output file, '
+             'leaving old entries untouched')
     args = parser.parse_args()
-    main(tightness=args.tightness, image_size=args.image_size, output_path=args.output)
+    main(tightness=args.tightness, image_size=args.image_size,
+         output_path=args.output, new_only=args.new_only)
 
 # Run command (from the y_DG folder):
 #   python -m utils.generate_bounding_box

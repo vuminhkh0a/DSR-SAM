@@ -43,7 +43,7 @@ def run_single_source(source, targets, cfg, runner):
     # sources (same reproducibility policy as DSR-SAM).
     set_seed(cfg.get('seed', 42))
     cfg['model_dir'] = os.environ.get('SAMUS_WEIGHT_DIR', 'weights/samus/')
-    cfg['prefix'] = f'{cfg["model_type"]}_samus_s_{source}'
+    cfg['prefix'] = f'{cfg["model_type"]}_samus_seed{cfg.get("seed", 42)}'
     if os.environ.get('SAMUS_SMOKE') == '1':
         cfg['prefix'] += '_smoke'
 

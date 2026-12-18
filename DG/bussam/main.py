@@ -41,7 +41,7 @@ def run_single_source(source, targets, cfg, runner):
     # sources (same reproducibility policy as DSR-SAM).
     set_seed(cfg.get('seed', 42))
     cfg['model_dir'] = os.environ.get('BUSSAM_WEIGHT_DIR', 'weights/bussam/')
-    cfg['prefix'] = f'{cfg["model_type"]}_bussam_s_{source}'
+    cfg['prefix'] = f'{cfg["model_type"]}_bussam_seed{cfg.get("seed", 42)}'
     if os.environ.get('BUSSAM_SMOKE') == '1':
         cfg['prefix'] += '_smoke'
 

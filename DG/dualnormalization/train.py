@@ -60,9 +60,9 @@ def train_dn_epoch(model, loaders, device, optimizer):
 def validate_epoch(model, val_loader, device, domain_id=0):
     avg_loss, avg_dice, avg_iou, avg_prec, avg_rec, avg_hd95 = evaluate(
         model=model, model_name='Unet2D_DN', device=device,
-        loader=val_loader, with_loss=True, with_hd95=True,
+        loader=val_loader, with_loss=True, with_hd95=False,
         print_results=False, write_results=False,
-        domain_label=domain_id,
+        domain_label=domain_id, with_metrics=False,
     )
     return avg_loss, avg_dice, avg_iou, avg_prec, avg_rec, avg_hd95
 
@@ -129,35 +129,12 @@ def train_dn(model, loaders, val_loader, device, optimizer, scheduler, n_epochs,
 
 
 def validate_dn(model, val_loader, device, domain_id=0):
-    model.eval()
-    all_dices, all_ious, all_precs, all_recs, all_hd95s = [], [], [], [], []
-
-    with torch.no_grad():
-        for images, masks in val_loader:
-            images = images.to(device, non_blocking=True)
-            masks = masks.to(device, non_blocking=True)
-            domain_label = torch.full((images.shape[0],), domain_id, dtype=torch.long, device=device)
-            preds = model(images, domain_label=domain_label)
-            preds_np = preds.cpu().numpy()
-            masks_np = masks.cpu().numpy()
-            for b in range(images.shape[0]):
-                res = metric_dice_iou_prec_rec_hd95(
-                    torch.from_numpy(preds_np[b:b+1]),
-                    torch.from_numpy(masks_np[b:b+1]),
-                    with_hd95=True, threshold=0.5, eps=1e-7,
-                )
-                all_dices.append(res['dice'])
-                all_ious.append(res['iou'])
-                all_precs.append(res['precision'])
-                all_recs.append(res['recall'])
-                all_hd95s.append(res['hd95'])
-
-    dice = 100.0 * np.mean(all_dices)
-    iou = 100.0 * np.mean(all_ious)
-    prec = 100.0 * np.mean(all_precs)
-    rec = 100.0 * np.mean(all_recs)
-    hd95 = np.mean(all_hd95s)
-
-    print(f'Source Val - Dice: {dice:.2f}  IoU: {iou:.2f}  Prec: {prec:.2f}  Rec: {rec:.2f}  HD95: {hd95:.2f}')
+    avg_loss, _, _, _, _, _ = evaluate(
+        model=model, model_name='Unet2D_DN', device=device,
+        loader=val_loader, with_loss=True, with_hd95=False,
+        print_results=False, write_results=False,
+        domain_label=domain_id, with_metrics=False,
+    )
+    print(f'Source Val Loss: {avg_loss:.4f}')
     sys.stdout.flush()
-    return {'dice': dice, 'iou': iou, 'precision': prec, 'recall': rec, 'hd95': hd95}
+    return {'loss': avg_loss}

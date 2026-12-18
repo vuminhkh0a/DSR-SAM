@@ -191,9 +191,9 @@ def validate_epoch(seg_encoder, seg_decoder, val_loader, device, domain_label=No
     model = MiSegNetModel(seg_encoder, seg_decoder).to(device)
     avg_loss, avg_dice, avg_iou, avg_prec, avg_rec, avg_hd95 = evaluate(
         model=model, model_name='MI_SegNet', device=device,
-        loader=val_loader, with_loss=True, with_hd95=True,
+        loader=val_loader, with_loss=True, with_hd95=False,
         print_results=False, write_results=False,
-        domain_label=domain_label,
+        domain_label=domain_label, with_metrics=False,
     )
     return avg_loss, avg_dice, avg_iou, avg_prec, avg_rec, avg_hd95
 

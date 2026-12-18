@@ -20,7 +20,8 @@ from utils.seed import set_seed
 from utils.env import get_device
 from utils.sequential_training import SequentialDomainRunner, cleanup_resources
 from utils.checkpoint import load_trainable
-from DG.sam_novel2.data import get_sam_novel2_loaders, DATASET_COMBOS, combo_runs
+from DG.sam_novel2.data import (
+    get_sam_novel2_loaders, DATASET_COMBOS, DEFAULT_COMBOS, combo_runs)
 from DG.sam_novel2.model import build_sam_novel2
 from DG.sam_novel2.train import train_sam_novel2
 from DG.sam_novel2.test import test_sam_novel2_on_target
@@ -50,7 +51,7 @@ def run_single_source(combo, source, targets, cfg, runner):
     seed = cfg['seed']
     set_seed(seed)
     cfg['model_dir'] = WEIGHT_DIR
-    cfg['prefix'] = f'sam_novel2_seed{seed}_s_{source}_t_all_{RUN_TAG}'
+    cfg['prefix'] = f'sam_novel2_seed{seed}_{RUN_TAG}'
     best_path = os.path.join(cfg['model_dir'], f'{cfg["prefix"]}_best.pth')
 
     print(f'\n{"=" * 70}')
@@ -194,7 +195,7 @@ CONFIG = {
 def _selected_combos():
     raw = os.environ.get('SAM_NOVEL2_COMBOS')
     if not raw:
-        return list(DATASET_COMBOS)
+        return list(DEFAULT_COMBOS)
     wanted = [x.strip().lower() for x in raw.split(',') if x.strip()]
     unknown = [x for x in wanted if x not in DATASET_COMBOS]
     if unknown:

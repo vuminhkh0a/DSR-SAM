@@ -47,7 +47,7 @@ def run_single_source(src, targets, cfg, runner):
     domain_cfg['source_domains'] = [src]
     domain_cfg['num_domains'] = 2
     domain_cfg['model_dir'] = 'weights/dn/'
-    domain_cfg['prefix'] = f'dn_s_{src}'
+    domain_cfg['prefix'] = f'dn_seed{domain_cfg.get("seed", 42)}'
 
     with runner.domain_context():
         print(f'\n{"="*70}')

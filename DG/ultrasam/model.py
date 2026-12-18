@@ -28,6 +28,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from utils.seed import deterministic_warn_only
+from utils.multibox import normalize_box_tensor, valid_box_mask
 
 
 # Label rows in prompt_encoder.label_embedding (repo EmbeddingIndex).
@@ -326,21 +327,27 @@ class UltraPrompt(nn.Module):
         return self.pe_layer(self.image_embedding_size).unsqueeze(0)
 
     def forward(self, boxes: torch.Tensor):
-        # boxes [B,4] (x1,y1,x2,y2) -> corners [B,2,2].
+        # boxes [B,N,4] (x1,y1,x2,y2) -> 2*N corner tokens per image.
         dev = self.label_embedding.weight.device
         boxes = boxes.to(dev)
-        B = boxes.shape[0]
-        corners = boxes.reshape(B, 2, 2)
+        if boxes.dim() == 2:
+            boxes = boxes[:, None, :]
+        B, num_boxes = boxes.shape[0], boxes.shape[1]
+        corners = boxes.reshape(B * num_boxes, 2, 2)
         pos = self.pe_layer.forward_with_coords(corners,
                                                 self.input_image_size)
-        tok_a = self.label_embedding.weight[LBL_CORNER_A] + pos[:, 0, :]
-        tok_b = self.label_embedding.weight[LBL_CORNER_B] + pos[:, 1, :]
+        pos = pos.reshape(B, num_boxes, 2, -1)
+        box_tokens = []
+        for j in range(num_boxes):
+            tok_a = self.label_embedding.weight[LBL_CORNER_A] + pos[:, j, 0, :]
+            tok_b = self.label_embedding.weight[LBL_CORNER_B] + pos[:, j, 1, :]
+            box_tokens.extend([tok_a.unsqueeze(1), tok_b.unsqueeze(1)])
+        box_tokens = torch.cat(box_tokens, dim=1)  # B,2N,256
         mask_toks = self.label_embedding.weight[
             list(LBL_MASK_OUTS), :].unsqueeze(0).expand(B, -1, -1)
         iou_tok = self.label_embedding.weight[
             LBL_IOU_OUT, :].unsqueeze(0).unsqueeze(0).expand(B, -1, -1)
-        sparse = torch.cat([tok_a.unsqueeze(1), tok_b.unsqueeze(1),
-                            mask_toks, iou_tok], dim=1)  # B,7,256
+        sparse = torch.cat([box_tokens, mask_toks, iou_tok], dim=1)
         dense = self.label_embedding.weight[
             LBL_NON_INIT, :].reshape(1, -1, 1, 1).expand(
                 B, -1, *self.image_embedding_size)
@@ -528,8 +535,9 @@ class MaskDecoder(nn.Module):
                    else image_pe.expand(B, -1, -1, -1))
         b, c, h, w = src.shape
         hs, src = self.transformer(src, pos_src, tokens)
-        mask_tokens_out = hs[:, 2:6, :]
-        iou_token_out = hs[:, 6:, :]
+        num_box_tokens = tokens.shape[1] - 1 - self.num_mask_tokens
+        mask_tokens_out = hs[:, num_box_tokens:num_box_tokens + self.num_mask_tokens, :]
+        iou_token_out = hs[:, num_box_tokens + self.num_mask_tokens:, :]
         src = src.transpose(1, 2).view(b, c, h, w)
         upscaled_embedding = self.output_upscaling(src)
         hyper_in_list = [self.output_hypernetworks_mlps[i](
@@ -567,12 +575,28 @@ class UltraSAM(nn.Module):
 
     def forward(self, imgs1024: torch.Tensor, boxes1024: torch.Tensor):
         imge = self.image_encoder(self.preprocess(imgs1024))
-        sparse, dense = self.prompt(boxes1024)
+        boxes1024 = normalize_box_tensor(boxes1024, imge.device, imge.dtype)
+        valid = valid_box_mask(boxes1024)
         image_pe = self.prompt.pe_layer(
             self.prompt.image_embedding_size).unsqueeze(0)
-        masks, _ = self.mask_decoder(
-            image_embeddings=imge, image_pe=image_pe,
-            tokens=sparse, dense=dense)
+        counts = valid.sum(dim=1)
+        if bool((counts == 1).all()) and bool(valid[:, 0].all()):
+            sparse, dense = self.prompt(boxes1024[:, :1, :])
+            masks, _ = self.mask_decoder(
+                image_embeddings=imge, image_pe=image_pe,
+                tokens=sparse, dense=dense)
+        else:
+            mask_list = []
+            for i in range(imge.shape[0]):
+                box_i = boxes1024[i][valid[i]]
+                if box_i.numel() == 0:
+                    raise ValueError(f'image {i} has no valid box prompt')
+                sparse, dense = self.prompt(box_i.unsqueeze(0))
+                mask_i, _ = self.mask_decoder(
+                    image_embeddings=imge[i:i + 1], image_pe=image_pe,
+                    tokens=sparse, dense=dense)
+                mask_list.append(mask_i)
+            masks = torch.cat(mask_list, dim=0)
         masks = self.postprocess_masks(
             masks, input_size=(1024, 1024), original_size=(1024, 1024))
         return {'masks': masks}
