@@ -1,8 +1,9 @@
 """SAM-novel2: SAM ViT-B + LoRA r=8 + upconv x4 + MBPFMoE + FA.
 
 Baseline:
-    SAM ViT-B with LoRA rank 8 on q/v, frozen image-encoder base and prompt
-    encoder, and the MA-SAM 4-stage progressive mask decoder (256x256 output).
+    SAM ViT-B with LoRA rank 8 on q/v, frozen image-encoder base, and the
+    MA-SAM 4-stage progressive mask decoder (256x256 output).  The prompt
+    encoder is trainable by default (like the mask decoder).
 
 MBPFMoE:
     One multi-band-pass filter mixture-of-experts branch at the beginning.

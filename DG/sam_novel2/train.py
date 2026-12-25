@@ -39,7 +39,13 @@ def checkpoint_state(model):
             if k in keep}
 
 
-def save_checkpoint(model, path):
+def save_checkpoint(model, path, protected_path=None):
+    """Save trainable params + buffers, never the pretrained SAM weights."""
+    if protected_path is not None:
+        if os.path.realpath(path) == os.path.realpath(protected_path):
+            raise ValueError(
+                'Refusing to overwrite the pretrained SAM checkpoint: '
+                f'{protected_path}')
     torch.save(checkpoint_state(model), path)
 
 
@@ -167,7 +173,8 @@ def train_sam_novel2(model, train_loader, val_loader, device, cfg):
         if is_best:
             best_val_total = val_total
             epochs_no_improve = 0
-            save_checkpoint(model, best_path)
+            save_checkpoint(model, best_path,
+                            protected_path=cfg.get('checkpoint'))
         else:
             epochs_no_improve += 1
 
@@ -199,7 +206,8 @@ def train_sam_novel2(model, train_loader, val_loader, device, cfg):
             break
 
     if cfg.get('save_last_epoch', False):
-        save_checkpoint(model, last_path)
+        save_checkpoint(model, last_path,
+                        protected_path=cfg.get('checkpoint'))
         print(f'Last epoch weights saved (filename: {os.path.basename(last_path)}) '
               f'-> {last_path}')
     print(f'\nSAM-novel2 training complete. Best Val Loss: {best_val_total:.4f}')

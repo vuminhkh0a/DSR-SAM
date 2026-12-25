@@ -13,7 +13,7 @@ WRITES (fully regenerated):
           * 3 SOTA tables, one per ovarian source (OTU, OVATUS, USOVA), with
             the two cross-domain targets stacked as row blocks
           * 6 hyperparameter tables, one per source domain (3 ovarian +
-            3 breast), rows = baseline + the 5x5 (N, k) grid
+            3 breast), rows = baseline + the 3x3 (N, k) grid
         Only seed 100 is used, so every cell is a single number (2 decimals).
         The best value of every metric column is bold (HD95: lowest is best).
 
@@ -73,8 +73,8 @@ EXCLUDED_TOKENS = ('dsr_sam', 'sam_novel1')
 # Display names used in the LaTeX output only (result names keep the raw key).
 DISPLAY_NAME = {'OTU': 'OTU_2D'}
 
-EXPERTS = (8, 16, 24, 32, 40)
-TOP_KS = (1, 2, 3, 4, 5)
+EXPERTS = (8, 16, 24)
+TOP_KS = (1, 2, 3)
 BASELINE_TAG = 'sam_lora'
 
 

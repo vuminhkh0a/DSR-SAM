@@ -3,8 +3,8 @@ SAM + LoRA baseline (ViT-B, LoRA rank 8 by default).
 
 Same adaptation as the SAM-novel2 backbone without FA/MBPFMoE: the image
 encoder is frozen except LoRA on the q/v projections of every block; the
-prompt encoder is frozen and the mask decoder is fine-tuned. Prompts are
-ground-truth boxes from ``box_coords/box_coords.json``.
+prompt encoder and mask decoder are fine-tuned. Prompts are ground-truth boxes
+from ``box_coords/box_coords.json``.
 """
 from DG.sam_novel2.model import build_sam_novel2
 

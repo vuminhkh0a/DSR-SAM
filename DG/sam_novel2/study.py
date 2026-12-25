@@ -43,6 +43,7 @@ def get_base_config(seed, weight_dir):
 
         'prompt_method': os.environ.get('PROMPT_METHOD', 'gt'),
         'prompt_yolo_size': os.environ.get('PROMPT_YOLO_SIZE', 'm'),
+        'unfreeze_prompt_encoder': True,
         'phase': 'train',
         'save_last_epoch': False,
 
@@ -196,6 +197,7 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
             moe_noise_train_only=cfg['moe_noise_train_only'],
             moe_mix_amplitude=cfg['moe_mix_amplitude'],
             moe_multi_partner_image=cfg['moe_multi_partner_image'],
+            unfreeze_prompt_encoder=cfg.get('unfreeze_prompt_encoder', True),
         ).to(device)
 
         params = sum(p.numel() for p in model.parameters())
@@ -247,6 +249,8 @@ def run_study(study, cases, seed, results_file, weight_dir):
     cfg = get_base_config(seed, weight_dir)
     if os.environ.get('SAM_NOVEL2_EPOCHS'):
         cfg['n_epochs'] = int(os.environ['SAM_NOVEL2_EPOCHS'])
+    if os.environ.get('SAM_NOVEL2_PATIENCE'):
+        cfg['patience'] = int(os.environ['SAM_NOVEL2_PATIENCE'])
 
     os.makedirs(weight_dir, exist_ok=True)
     os.makedirs(os.path.dirname(results_file) or '.', exist_ok=True)

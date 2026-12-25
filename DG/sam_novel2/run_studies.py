@@ -1,13 +1,13 @@
 """Run a SAM-novel2 study and pick the best configuration.
 
 Studies (``SAM_NOVEL2_STUDY``):
-    ``hyper`` (default)  26-case grid (baseline + N x K, no amplitude mixing)
+    ``hyper`` (default)  10-case grid (baseline + 3 x 3 N x K, no mixing)
                          -> ``results_sam_novel2_hyper_seed<seed>.json``
-    ``hyper_mp``         25 cases (N x K, no baseline): amplitude mixing with
-                         one donor image per band
+    ``hyper_mp``         9 cases (3 x 3 N x K, no baseline): amplitude mixing
+                         with one donor image per band
                          -> ``results_sam_novel2_hyper_mp_seed<seed>.json``
-    ``hyper_1p``         25 cases (N x K, no baseline): amplitude mixing with
-                         one donor image per sample shared by all bands
+    ``hyper_1p``         9 cases (3 x 3 N x K, no baseline): amplitude mixing
+                         with one donor image per sample shared by all bands
                          -> ``results_sam_novel2_hyper_1p_seed<seed>.json``
     ``ablation``         3 cases: baseline / ``hyper_n24_k3_nomix`` /
                          ``hyper_n24_k3_mix``
@@ -50,11 +50,11 @@ if len(set(SEEDS)) != len(SEEDS):
 OUT_DIR = os.environ.get('SAM_NOVEL2_OUT_DIR', 'logs_results')
 WEIGHT_DIR = os.environ.get(
     'SAM_NOVEL2_WEIGHT_DIR', os.path.join('weights', 'sam_novel2'))
-# Study selector: 'hyper' (26-case grid, no mixing), 'hyper_mp' (25 cases: N x K
-# with band amplitude mixing and one donor image per band, no baseline),
-# 'hyper_1p' (25 cases: N x K with band amplitude mixing, one donor image per
-# sample shared by all bands, no baseline) or 'ablation' (baseline / MBPF-MoE
-# no-mix / MBPF-MoE mix, N=24 K=3).
+# Study selector: 'hyper' (10-case grid: baseline + 3 x 3, no mixing),
+# 'hyper_mp' (9 cases: 3 x 3 N x K with band amplitude mixing and one donor
+# image per band, no baseline), 'hyper_1p' (9 cases: 3 x 3 N x K with band
+# amplitude mixing, one donor image per sample shared by all bands, no
+# baseline) or 'ablation' (baseline / MBPF-MoE no-mix / MBPF-MoE mix, N=24 K=3).
 STUDIES = {
     'hyper': HYPER_CASES,
     'hyper_mp': HYPER_MIX_CASES,

@@ -19,7 +19,7 @@ left-most columns ``N`` (num experts) and ``k`` (top-k), then all five metrics
 (Dice, IoU, Precision, Recall, HD95) for the three domains of that combo,
 written as ``mean $\pm$ sample std`` over seeds 42/0/100. The top data row of
 every table is the baseline (``hyper_sam_lora``, no MBPFMoE/FA), followed by
-the 5 x 5 grid (N in 8/16/24/32/40, k in 1..5). ``--ood-mean`` appends the
+the 3 x 3 grid (N in 8/16/24, k in 1..3). ``--ood-mean`` appends the
 mean out-of-domain value of each metric.
 
 Strictness
@@ -61,8 +61,8 @@ COMBOS = {
 }
 DOMAIN_TO_COMBO = {d: c for c, ds in COMBOS.items() for d in ds}
 
-EXPERTS = (8, 16, 24, 32, 40)
-TOP_KS = (1, 2, 3, 4, 5)
+EXPERTS = (8, 16, 24)
+TOP_KS = (1, 2, 3)
 BASELINE = 'sam_lora'
 GRID_TAGS = [f'n{n}_k{k}' for n in EXPERTS for k in TOP_KS]
 EXPECTED_TAGS = [BASELINE] + GRID_TAGS

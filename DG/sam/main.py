@@ -1,5 +1,6 @@
 """
-SAM + LoRA baseline (SAM ViT-B, LoRA on q/v, frozen prompt encoder).
+SAM + LoRA baseline (SAM ViT-B, LoRA on q/v; prompt encoder and mask decoder
+are fine-tuned by default).
 
 Single-source DG: trains on ONE source domain, evaluates on the two
 held-out target domains (leave-one-out benchmark, 3 sources x 2 targets

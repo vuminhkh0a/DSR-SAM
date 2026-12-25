@@ -5,27 +5,27 @@ Hyperparameter grid (prefix ``hyper_``)
 The first case is the SAM + LoRA baseline (no MBPFMoE/FA).
 The remaining cases use MBPFMoE + FA with axes:
 
-    num_experts      : 8, 16, 24, 32, 40 (also the number of band-pass filters)
-    top_k            : 1, 2, 3, 4, 5
+    num_experts      : 8, 16, 24 (also the number of band-pass filters)
+    top_k            : 1, 2, 3
     filter_mode      : select (fixed)
     filter_type      : gaussian (fixed)
 
-That is 1 + 5 x 5 = 26 cases.
+That is 1 + 3 x 3 = 10 cases for ``hyper`` (1 baseline + 9 modules-on).
 
 Multi-partner variant (study ``hyper_mp``)
 -----------------------------------------
-``HYPER_MIX_CASES`` is the same 5 x 5 (N, k) grid with band amplitude mixing
-turned on and a different donor image drawn per band
+``HYPER_MIX_CASES`` is the same 3 x 3 (N, k) grid (9 cases, no baseline) with
+band amplitude mixing turned on and a different donor image drawn per band
 (``moe_mix_amplitude=True``, ``moe_multi_partner_image=True``).  Tags are the
 plain ``hyper_n<N>_k<K>`` names, so the two grids compare row by row, while the
 two runs write to different results files.  The baseline case is omitted: it
-carries no frequency branch, so it is identical to the baseline of the 26-case
-grid.
+carries no frequency branch, so it is identical to the baseline of the
+``hyper`` grid.
 
 Single-partner variant (study ``hyper_1p``)
 -------------------------------------------
-``HYPER_1P_CASES`` is the same 5 x 5 (N, k) grid with band amplitude mixing and
-one donor image per sample reused for every band
+``HYPER_1P_CASES`` is the same 3 x 3 (N, k) grid (9 cases, no baseline) with
+band amplitude mixing and one donor image per sample reused for every band
 (``moe_mix_amplitude=True``, ``moe_multi_partner_image=False``).  No baseline.
 """
 from itertools import product
@@ -80,7 +80,7 @@ def build_hyper_cases(mix_amplitude=False, multi_partner_image=False,
             'moe_top_k': top_k,
             'moe_filter_type': FILTER_TYPE,
             'moe_filter_mode': FILTER_MODE,
-            # The 26-case grid keeps its original meaning (no mixing); the
+            # The hyper grid keeps its original meaning (no mixing); the
             # *_mix ablation case turns it on explicitly.
             'moe_mix_amplitude': bool(mix_amplitude),
             'moe_multi_partner_image': bool(multi_partner_image),
@@ -90,13 +90,13 @@ def build_hyper_cases(mix_amplitude=False, multi_partner_image=False,
 
 HYPER_CASES = build_hyper_cases()
 
-# Study ``hyper_mp``: 25 modules-on cases (no baseline) with band amplitude
+# Study ``hyper_mp``: 9 modules-on cases (no baseline) with band amplitude
 # mixing and one donor image per band.  Same (N, k) tags as HYPER_CASES.
 HYPER_MIX_CASES = build_hyper_cases(mix_amplitude=True,
                                     multi_partner_image=True,
                                     include_baseline=False)
 
-# Study ``hyper_1p``: 25 modules-on cases (no baseline) with band amplitude
+# Study ``hyper_1p``: 9 modules-on cases (no baseline) with band amplitude
 # mixing and one donor image per sample shared by all bands.  Same (N, k) tags.
 HYPER_1P_CASES = build_hyper_cases(mix_amplitude=True,
                                    multi_partner_image=False,

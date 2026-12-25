@@ -1,24 +1,24 @@
 """SAM-novel2 hyperparameter grid (prefix ``hyper_``).
 
 Grids:
-    ``hyper``    26 cases: ``hyper_sam_lora`` + 5 x 5 (N, k), no mixing
-    ``hyper_mp`` 25 cases: same (N, k) tags, band amplitude mixing with one
+    ``hyper``    10 cases: ``hyper_sam_lora`` + 3 x 3 (N, k), no mixing
+    ``hyper_mp`` 9 cases: same (N, k) tags, band amplitude mixing with one
                  donor image per band (``moe_multi_partner_image=True``),
                  no baseline
-    ``hyper_1p`` 25 cases: same (N, k) tags, band amplitude mixing with one
+    ``hyper_1p`` 9 cases: same (N, k) tags, band amplitude mixing with one
                  donor image per sample shared by all bands
                  (``moe_multi_partner_image=False``), no baseline
     ``ablation`` 3 cases: ``hyper_sam_lora``,
                  ``hyper_n24_k3_nomix``, ``hyper_n24_k3_mix``
 
-    num_experts    : 8, 16, 24, 32, 40 (also the number of band-pass filters)
-    top_k          : 1, 2, 3, 4, 5
+    num_experts    : 8, 16, 24 (also the number of band-pass filters)
+    top_k          : 1, 2, 3
     filter_mode    : select (fixed)
     filter_type    : gaussian (fixed)
 
-Every modules-on case uses MBPFMoE + FA.  The grid is run on both dataset
-combos and all three sources of each combo.  One log/results file is written
-per seed; one weight file per seed is overwritten after every case.
+Every modules-on case uses MBPFMoE + FA.  By default the grid runs on all
+three dataset combos and all sources of each combo.  One log/results file is
+written per seed; one weight file per seed is overwritten after every case.
 
 Usage (from y_DG/):
     SEED=42 python3 -u -m DG.sam_novel2.main_h
@@ -38,8 +38,9 @@ from DG.sam_novel2.study import run_study
 ENV_SEED = int(os.environ.get('SEED', 42))
 set_seed(ENV_SEED)
 
-# 'hyper' (26-case grid), 'hyper_mp' (25 cases, mix + per-band donor),
-# 'hyper_1p' (25 cases, mix + one donor per sample) or 'ablation' (3 cases).
+# 'hyper' (10-case grid: baseline + 9), 'hyper_mp' (9 cases, mix + per-band
+# donor), 'hyper_1p' (9 cases, mix + one donor per sample) or 'ablation'
+# (3 cases).
 STUDIES = {
     'hyper': HYPER_CASES,
     'hyper_mp': HYPER_MIX_CASES,
@@ -52,7 +53,7 @@ if STUDY not in STUDIES:
                      f"got {STUDY!r}")
 RESULTS_FILE = os.environ.get(
     'SAM_NOVEL2_RESULTS_FILE',
-    f'logs_results/results_sam_novel2_seed{ENV_SEED}.json')
+    f'logs_results/results_sam_novel2_{STUDY}_seed{ENV_SEED}.json')
 WEIGHT_DIR = os.environ.get(
     'SAM_NOVEL2_WEIGHT_DIR', os.path.join('weights', 'sam_novel2'))
 

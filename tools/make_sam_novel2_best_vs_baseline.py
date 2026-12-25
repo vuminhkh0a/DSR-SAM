@@ -52,8 +52,8 @@ COMBOS = {
 DOMAIN_TO_COMBO = {d: c for c, ds in COMBOS.items() for d in ds}
 
 BASELINE = 'sam_lora'
-EXPERTS = (8, 16, 24, 32, 40)
-TOP_KS = (1, 2, 3, 4, 5)
+EXPERTS = (8, 16, 24)
+TOP_KS = (1, 2, 3)
 GRID_TAGS = [f'n{n}_k{k}' for n in EXPERTS for k in TOP_KS]
 ALL_TAGS = [BASELINE] + GRID_TAGS
 

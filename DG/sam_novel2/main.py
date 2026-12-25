@@ -91,6 +91,7 @@ def run_single_source(combo, source, targets, cfg, runner):
             moe_noise_train_only=cfg['moe_noise_train_only'],
             moe_mix_amplitude=cfg['moe_mix_amplitude'],
             moe_multi_partner_image=cfg['moe_multi_partner_image'],
+            unfreeze_prompt_encoder=cfg.get('unfreeze_prompt_encoder', True),
         ).to(device)
 
         params = sum(p.numel() for p in model.parameters())
@@ -157,6 +158,7 @@ CONFIG = {
 
     'prompt_method': os.environ.get('PROMPT_METHOD', 'gt'),
     'prompt_yolo_size': os.environ.get('PROMPT_YOLO_SIZE', 'm'),
+    'unfreeze_prompt_encoder': True,
     'phase': 'train',
     'save_last_epoch': False,
 
@@ -215,6 +217,8 @@ def main():
     cfg = dict(CONFIG)
     if os.environ.get('SAM_NOVEL2_EPOCHS'):
         cfg['n_epochs'] = int(os.environ['SAM_NOVEL2_EPOCHS'])
+    if os.environ.get('SAM_NOVEL2_PATIENCE'):
+        cfg['patience'] = int(os.environ['SAM_NOVEL2_PATIENCE'])
 
     os.makedirs(WEIGHT_DIR, exist_ok=True)
     os.makedirs(os.path.dirname(RESULTS_FILE) or '.', exist_ok=True)

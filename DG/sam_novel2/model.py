@@ -7,8 +7,9 @@ The baseline is the plain SAM ViT-B image encoder/decoder used by
   * MA-SAM-style progressive upsampling in the mask decoder: four stride-2
     transposed convolutions map the 16x16 token grid to a 256x256 mask
     directly (``out_hw=256``), so ``postprocess_masks`` is bypassed.
-  * Frozen SAM image-encoder base and prompt encoder; LoRA, mask decoder and
-    the new frequency modules are trained.
+  * Frozen SAM image-encoder base; LoRA, prompt encoder, mask decoder and the
+    new frequency modules are trained (prompt encoder is unfrozen by default,
+    same as the mask decoder).
 
 New modules (all optional via config):
 
@@ -982,9 +983,16 @@ class _LoRA_qkv(nn.Module):
 
 
 class LoRA_Sam(nn.Module):
-    """SAM + LoRA (rank r) plus the optional MBPFMoE/FA modules."""
+    """SAM + LoRA (rank r) plus the optional MBPFMoE/FA modules.
 
-    def __init__(self, sam_model, r: int = 8, lora_layer=None) -> None:
+    The pretrained image-encoder base stays frozen.  The prompt encoder is
+    trainable by default (like the mask decoder); ``unfreeze_prompt_encoder``
+    can disable that for ablations.  Checkpoints only ever store trainable
+    parameters plus buffers, so the pretrained SAM weights are never modified.
+    """
+
+    def __init__(self, sam_model, r: int = 8, lora_layer=None,
+                 unfreeze_prompt_encoder: bool = True) -> None:
         super().__init__()
         assert r > 0
         if lora_layer:
@@ -992,10 +1000,13 @@ class LoRA_Sam(nn.Module):
         else:
             self.lora_layer = list(range(len(sam_model.image_encoder.blocks)))
 
-        for param in sam_model.prompt_encoder.parameters():
-            param.requires_grad = False
         for param in sam_model.image_encoder.parameters():
             param.requires_grad = False
+        # Prompt encoder is trained like the mask decoder by default.
+        for param in sam_model.mask_decoder.parameters():
+            param.requires_grad = True
+        for param in sam_model.prompt_encoder.parameters():
+            param.requires_grad = bool(unfreeze_prompt_encoder)
         # New frequency modules are trained jointly with LoRA/decoder.
         for name, param in sam_model.image_encoder.named_parameters():
             if name.startswith(('mbpfmoe.', 'fa.')):
@@ -1021,6 +1032,20 @@ class LoRA_Sam(nn.Module):
                 w_a_linear_q, w_b_linear_q, w_a_linear_v, w_b_linear_v,
             )
         self.sam = sam_model
+        self._assert_pretrained_base_frozen()
+
+    def _assert_pretrained_base_frozen(self) -> None:
+        """Guard that only LoRA/MBPFMoE/FA image-encoder params are trainable."""
+        for name, param in self.sam.image_encoder.named_parameters():
+            if not param.requires_grad:
+                continue
+            if name.startswith(('mbpfmoe.', 'fa.')):
+                continue
+            if '.attn.qkv.linear_a_' in name or '.attn.qkv.linear_b_' in name:
+                continue
+            raise RuntimeError(
+                'Pretrained SAM image-encoder parameter must stay frozen: '
+                f'{name}')
 
     @staticmethod
     def reset_A_parameters(w_A) -> None:
@@ -1248,8 +1273,13 @@ def build_sam_novel2(checkpoint=None, image_size=256,
                      moe_patch_size=16, moe_patch_out_channels=768,
                      moe_patch_shared=False, moe_pos_embed_shared=False,
                      moe_expert_hidden=1024, moe_noise_train_only=True,
-                     moe_mix_amplitude=True, moe_multi_partner_image=False):
-    """Build the fixed SAM ViT-B + LoRA (rank 8) model with optional MBPFMoE and FA."""
+                     moe_mix_amplitude=True, moe_multi_partner_image=False,
+                     unfreeze_prompt_encoder=True):
+    """Build the fixed SAM ViT-B + LoRA (rank 8) model with optional MBPFMoE and FA.
+
+    ``unfreeze_prompt_encoder`` defaults to True (train it like the mask
+    decoder); pass False to keep the prompt encoder frozen.
+    """
     sam, _ = _build_sam(
         image_size=image_size, num_classes=num_classes,
         checkpoint=checkpoint, out_hw=out_hw,
@@ -1266,4 +1296,5 @@ def build_sam_novel2(checkpoint=None, image_size=256,
         moe_mix_amplitude=moe_mix_amplitude,
         moe_multi_partner_image=moe_multi_partner_image,
     )
-    return LoRA_Sam(sam, r=rank)
+    return LoRA_Sam(sam, r=rank,
+                    unfreeze_prompt_encoder=unfreeze_prompt_encoder)
