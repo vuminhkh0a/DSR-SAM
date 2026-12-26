@@ -62,8 +62,8 @@ def run_single_source(src, targets, device):
             train_one_epoch(model=model, loader=train_loader, device=device, optimizer=optimizer)
             val_loss, val_dice, val_iou, val_recall, val_precision, val_hd95 = evaluate(
                 model=model, model_name=MODEL, device=device,
-                loader=valid_loader, with_loss=True, with_hd95=True,
-                print_results=False, write_results=False,
+                loader=valid_loader, with_loss=True, with_hd95=False,
+                print_results=False, write_results=False, with_metrics=False,
             )
 
             if val_loss < best_loss:
@@ -99,7 +99,7 @@ def run_single_source(src, targets, device):
         _, test_dice, test_iou, test_recall, test_precision, test_hd95 = evaluate(
             model=model, model_name=MODEL, device=device,
             loader=test_loader, with_loss=False, with_hd95=True,
-            print_results=False, write_results=False,
+            print_results=False, write_results=False, with_metrics=True,
         )
         print(f'Test Dice: {test_dice:.2f}')
         print(f'Test IoU: {test_iou:.2f}')

@@ -1,3 +1,5 @@
+import errno
+import gc
 import numpy as np
 import os
 import cv2
@@ -16,6 +18,53 @@ set_seed()
 generator = get_generator()
 
 
+def _is_resource_exhaustion(exc):
+    """True for OS thread/process exhaustion raised while starting workers."""
+    if isinstance(exc, BlockingIOError):
+        return True
+    if isinstance(exc, OSError) and getattr(exc, 'errno', None) in (
+            errno.EAGAIN, errno.ENOMEM):
+        return True
+    if isinstance(exc, RuntimeError):
+        msg = str(exc).lower()
+        return ('can\'t start new thread' in msg
+                or 'cannot allocate memory' in msg
+                or 'resource temporarily unavailable' in msg)
+    return False
+
+
+class _ResilientDataLoader(DataLoader):
+    """DataLoader that keeps ``num_workers`` normally but survives tight
+    per-user process/thread limits (``ulimit -u``).
+
+    If creating the worker iterator fails because the OS refuses a fork or a
+    thread, retry the same loader in-process (``num_workers=0``) instead of
+    aborting an entire training/evaluation method. Normal runs still use the
+    configured number of workers and follow the exact same data order.
+    """
+
+    def __init__(self, dataset, **kwargs):
+        self._init_kwargs = dict(kwargs)
+        super().__init__(dataset, **kwargs)
+
+    def __iter__(self):
+        try:
+            return super().__iter__()
+        except Exception as exc:
+            if self.num_workers == 0 or not _is_resource_exhaustion(exc):
+                raise
+            print(f'[utils.data] DataLoader could not create {self.num_workers} '
+                  f'worker(s)/thread(s) ({type(exc).__name__}: {exc}); '
+                  f'retrying this loader with num_workers=0.', flush=True)
+            gc.collect()
+            kwargs = dict(self._init_kwargs)
+            kwargs.pop('persistent_workers', None)
+            kwargs.pop('prefetch_factor', None)
+            kwargs.pop('worker_init_fn', None)
+            kwargs['num_workers'] = 0
+            return iter(DataLoader(self.dataset, **kwargs))
+
+
 def _make_loader(dataset, batch_size, shuffle, num_workers, pin_memory, drop_last=False, collate_fn=None):
     kwargs = dict(
         batch_size=batch_size, shuffle=shuffle,
@@ -28,7 +77,7 @@ def _make_loader(dataset, batch_size, shuffle, num_workers, pin_memory, drop_las
         kwargs['prefetch_factor'] = 4
     if collate_fn is not None:
         kwargs['collate_fn'] = collate_fn
-    return DataLoader(dataset, **kwargs)
+    return _ResilientDataLoader(dataset, **kwargs)
 
 
 class Custom_Dataset(Dataset):

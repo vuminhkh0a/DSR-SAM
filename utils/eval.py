@@ -4,7 +4,7 @@ import numpy as np
 from utils.metrics import *
 
 
-def evaluate(model, model_name, device, loader, with_loss, with_hd95, print_results=True, write_results=False, domain_label=None, with_metrics=True):
+def evaluate(model, model_name, device, loader, with_loss, with_hd95, print_results=True, write_results=False, domain_label=None, with_metrics=False):
     model.eval()
     running_loss = 0.0
     running_dice = 0.0

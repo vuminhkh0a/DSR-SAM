@@ -14,8 +14,9 @@ import os
 import cv2
 import numpy as np
 import torch
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import Dataset
 
+from utils.data import _make_loader
 from utils.data_io import read_image_mask
 from DG.sammed.data import preprocess_image
 
@@ -74,12 +75,24 @@ def generate_bboxes(model, images, masks, ids, save_dir, image_size=512,
     mks = [t[1] for t in todo]
     ids_todo = [t[2] for t in todo]
     dataset = _ImageMaskDataset(imgs, mks, image_size)
-    loader = DataLoader(dataset, batch_size=batch_size, shuffle=False,
-                        num_workers=num_workers, pin_memory=True)
+
+    def _numpy_collate(batch):
+        # Keep worker outputs as plain numpy arrays; pickling torch tensors
+        # across DataLoader workers uses torch's fd-sharing resource_sharer
+        # thread, which can fail under a tight per-user thread limit and
+        # otherwise deadlock the bbox loop. numpy is pickled without spawning
+        # that helper thread; main converts back to torch below.
+        imgs_b = torch.stack([b[0] for b in batch]).numpy()
+        mks_b = torch.stack([b[1] for b in batch]).numpy()
+        return imgs_b, mks_b
+
+    loader = _make_loader(dataset, batch_size=batch_size, shuffle=False,
+                          num_workers=num_workers, pin_memory=False,
+                          collate_fn=_numpy_collate)
     generated = 0
     idx = 0
-    for images_b, masks_b in loader:
-        images_b = images_b.to(device, non_blocking=True)
+    for images_np, _masks_np in loader:
+        images_b = torch.from_numpy(images_np).to(device, non_blocking=True)
         preds = torch.sigmoid(model(images_b)[1])
         preds = torch.nn.functional.interpolate(
             preds, (FILTER_SIZE, FILTER_SIZE), mode='bilinear', align_corners=False)

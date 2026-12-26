@@ -46,7 +46,9 @@ import datetime
 import glob
 import importlib
 import inspect
+import json
 import os
+import re
 import sys
 import time
 import traceback
@@ -528,9 +530,12 @@ def run_method(name, sources, combo_domains, combo=None):
 
     base_cfg = dict(module.CONFIG)
     base_cfg.update(overrides)
-    # Fixed benchmark schedule for every trainable method.
+    # Fixed benchmark schedule for every trainable method (including SAMed's
+    # separate ResNet stage, which otherwise keeps its own default).
     base_cfg['n_epochs'] = int(os.environ.get('SOTA_EPOCHS', 100))
     base_cfg['patience'] = int(os.environ.get('SOTA_PATIENCE', 20))
+    if 'resnet_epochs' in base_cfg:
+        base_cfg['resnet_epochs'] = base_cfg['n_epochs']
     # Fixed protocol: manual GT prompt boxes for box-consuming methods.
     if name not in AUTO_PROMPT_METHODS:
         base_cfg['prompt_method'] = PROMPT_METHOD
@@ -766,6 +771,114 @@ def run_dsr_sam2_ablation_study(dry_run=False, study=None):
     sys.stdout.flush()
 
 
+def _result_method_name(name):
+    body = re.sub(r'^(?:gpu\d+|cpu)_', '', name)
+    match = re.match(r'^(.+?)_(?:s|t)_', body)
+    token = None
+    if match:
+        prefix = re.sub(r'^vit_[a-z]_', '', match.group(1))
+        token = {'dn': 'dualnormalization'}.get(prefix, prefix)
+    if token in ALL_METHODS:
+        return token
+    for method in sorted(ALL_METHODS, key=len, reverse=True):
+        if re.search(rf'(?:^|_){re.escape(method)}(?:_|$)', name):
+            return method
+    return token or None
+
+
+def _result_domains(name):
+    """Return (source, target) domain tokens parsed from a result row name."""
+    domain_alt = '|'.join(
+        re.escape(d) for d in sorted(ALL_DATASETS, key=len, reverse=True))
+    match = re.search(
+        rf'(?:^|_)s_({domain_alt})_t_({domain_alt})(?:_|$)', name)
+    if match:
+        return match.group(1), match.group(2)
+    match = re.search(rf'(?:^|_)t_({domain_alt})(?:_|$)', name)
+    if match:
+        return None, match.group(1)
+    return None, None
+
+
+def _write_results_file(file_path, entries):
+    with open(file_path, 'w', encoding='utf-8') as f:
+        if not entries:
+            f.write('[]\n')
+            return
+        f.write('[\n')
+        for i, entry in enumerate(entries):
+            comma = ',' if i < len(entries) - 1 else ''
+            f.write('  {"name": ' + json.dumps(entry['name']) + ',\n')
+            f.write('   "results": ' + json.dumps(entry['results']) + '}' + comma + '\n')
+        f.write(']\n')
+
+
+def _sort_results_file(file_path):
+    """Restore canonical benchmark row order in a per-seed results JSON.
+
+    Existing rows keep their relative benchmark position; rows appended by a
+    rerun are inserted back into their method/combo block. Combo order and any
+    unknown-method relative order are taken from the file itself before
+    sorting, so an existing results file is never reorganized unexpectedly.
+    """
+    if not file_path or not os.path.exists(file_path):
+        return
+    try:
+        with open(file_path, 'r', encoding='utf-8') as f:
+            entries = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return
+    if isinstance(entries, dict):
+        entries = [entries]
+    if not isinstance(entries, list) or not entries:
+        return
+
+    parsed = []
+    combo_order = []
+    method_order = []
+    for idx, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            continue
+        name = str(entry.get('name', ''))
+        method = _result_method_name(name)
+        source, target = _result_domains(name)
+        combo = None
+        for combo_name, domains in DATASET_COMBOS.items():
+            if source in domains or target in domains:
+                combo = combo_name
+                break
+        if combo and combo not in combo_order:
+            combo_order.append(combo)
+        if method and method not in method_order:
+            method_order.append(method)
+        parsed.append((idx, entry, method, source, target, combo))
+
+    # Canonical method order is the benchmark registry order; keep any
+    # unexpected old method ordering from the file after the known methods.
+    known_methods = [m for m in ALL_METHODS if m in method_order]
+    extra_methods = [m for m in method_order if m not in ALL_METHODS]
+    method_rank = {m: i for i, m in enumerate(known_methods + extra_methods)}
+    for combo in DATASET_COMBOS:
+        if combo not in combo_order:
+            combo_order.append(combo)
+    combo_rank = {c: i for i, c in enumerate(combo_order)}
+
+    def _sort_key(item):
+        idx, entry, method, source, target, combo = item
+        domains = DATASET_COMBOS.get(combo, ())
+        domain_rank = {d: i for i, d in enumerate(domains)}
+        m_rank = method_rank.get(method, len(method_rank))
+        c_rank = combo_rank.get(combo, len(combo_rank))
+        source_rank = domain_rank.get(
+            source if source is not None else target, len(domain_rank))
+        target_rank = domain_rank.get(target, len(domain_rank))
+        return (c_rank, m_rank, source_rank, target_rank, idx)
+
+    ordered = [item[1] for item in sorted(parsed, key=_sort_key)]
+    if ordered != entries:
+        _write_results_file(file_path, ordered)
+
+
 def main(argv=None):
     study_args = parse_study_argv(argv)
     if study_args.study and study_args.study != 'none':
@@ -833,7 +946,15 @@ def main(argv=None):
                         torch.device('cuda') if torch.cuda.is_available() else None)
                 except Exception:
                     pass
+                try:
+                    _sort_results_file(metrics_utils.RESULT_FILE)
+                except Exception as sort_exc:
+                    print(f'# WARNING: could not reorder results file: {sort_exc}')
                 continue
+            try:
+                _sort_results_file(metrics_utils.RESULT_FILE)
+            except Exception as sort_exc:
+                print(f'# WARNING: could not reorder results file: {sort_exc}')
             print(f'\n# METHOD {name} DONE')
             sys.stdout.flush()
 
