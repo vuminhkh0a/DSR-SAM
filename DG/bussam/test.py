@@ -12,14 +12,10 @@ from utils.metrics import metric_dice_iou_prec_rec_hd95, save_results
 @torch.no_grad()
 def test_bussam_on_target(model, target_name, device, image_size, batch_size,
                           num_workers, pin_memory, source_name, model_type='vit_b',
-                          write_results=True, weight_tag='best',
-                          prompt_method='gt', yolo_size='m'):
+                          write_results=True, weight_tag='best'):
     model.eval()
     loader = get_bussam_target_loader(target_name, image_size, batch_size,
-                                      num_workers, pin_memory, split='test',
-                                      source_name=source_name,
-                                      prompt_method=prompt_method,
-                                      yolo_size=yolo_size)
+                                      num_workers, pin_memory, split='test')
 
     running_dice = 0.0
     running_iou = 0.0

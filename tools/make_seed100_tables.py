@@ -3,7 +3,7 @@ r"""Data entry for the seed-100 tables: 3 SOTA tables + 6 hyperparameter tables.
 
 READ-ONLY on every result file (nothing in logs_results/ is modified):
     logs_results/results.json
-        -> *_yolov8x_seed100 rows of the SOTA study (ovarian sources only)
+        -> *_manual_seed100 rows of the SOTA study (ovarian sources only)
     logs_results/results_sam_novel2_hyper_seed100.json
         -> sam_novel2_seed100_* rows of the hyperparameter sweep (6 sources)
 
@@ -131,14 +131,14 @@ def sota_by_pair(by_name: dict[str, dict]) -> dict[tuple[str, str], dict]:
             methods = {}
             for display, token in TRAINABLE:
                 name = (f'gpu1_vit_b_{token}_s_{source}_t_{target}'
-                        f'_best_yolov8x_seed{SEED}')
+                        f'_best_manual_seed{SEED}')
                 row = by_name.get(name)
                 if row is None:
                     fail(f'Missing SOTA row: {name}')
                 methods[display] = metrics_of(row, name)
             for display, token in ZERO_SHOT:
                 name = (f'gpu1_vit_b_{token}_t_{target}_testonly'
-                        f'_yolov8x_seed{SEED}')
+                        f'_manual_seed{SEED}')
                 row = by_name.get(name)
                 if row is None:
                     fail(f'Missing zero-shot row: {name}')
@@ -206,7 +206,7 @@ def sota_table(source: str, data: dict[tuple[str, str], dict]) -> list[str]:
         r'\begin{table}[t]',
         r'\centering',
         r'\small',
-        f'% seed {SEED} | source {source} | SOTA (yolov8x box prompts)',
+        f'% seed {SEED} | source {source} | SOTA (manual box prompts)',
         r'\caption{Source: \texttt{%s}}' % tex_name(source),
         r'\begin{tabular}{%s}' % ('l' + 'c' * (len(METRICS) * len(targets))),
         r'\toprule',

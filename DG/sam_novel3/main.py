@@ -112,8 +112,6 @@ def run_single_source(combo, source, targets, cfg, runner):
                 source, image_size=cfg['image_size'],
                 batch_size=cfg['batch_size'], num_workers=cfg['num_workers'],
                 pin_memory=cfg['pin_memory'],
-                prompt_method=cfg['prompt_method'],
-                yolo_size=cfg['prompt_yolo_size'],
             )
             runner.register_loaders(train_loader)
             runner.register_loaders(val_loader)
@@ -140,8 +138,6 @@ def run_single_source(combo, source, targets, cfg, runner):
                 num_workers=cfg['num_workers'], pin_memory=cfg['pin_memory'],
                 source_name=source,
                 write_results=True, weight_tag='best',
-                prompt_method=cfg['prompt_method'],
-                yolo_size=cfg['prompt_yolo_size'],
                 results_file=RESULTS_FILE, result_name=result_name,
             )
         print(f'{"=" * 70}')
@@ -163,8 +159,6 @@ CONFIG = {
     'rank': 8,
     'out_hw': 256,
 
-    'prompt_method': os.environ.get('PROMPT_METHOD', 'gt'),
-    'prompt_yolo_size': os.environ.get('PROMPT_YOLO_SIZE', 'm'),
     'unfreeze_prompt_encoder': True,
     'phase': 'train',
     'save_last_epoch': False,

@@ -12,8 +12,7 @@ per-seed processes:
       logs_results/results_dsr_sam2_manual_indomain_ablation_seed<seed>.json
       names end with ..._best_manual_indomain_seed<seed>
 
-Prompts are manual (ground-truth) boxes from ``box_coords/box_coords.json``
-(``prompt_method='gt'``), not YOLOv8-predicted boxes.
+Prompts are manual (ground-truth) boxes from ``box_coords/box_coords.json``.
 
 Panels per source: <source>-><source> (in-domain), then the two held-out
 targets (out-of-domain), e.g. OTU->OTU, OTU->OVATUS, OTU->USOVA.

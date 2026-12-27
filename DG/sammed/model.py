@@ -634,10 +634,7 @@ def build_sammed_sam(checkpoint=None, model_type='vit_b'):
     if checkpoint is not None:
         with open(checkpoint, 'rb') as f:
             state_dict = torch.load(f, map_location='cpu')
-        sam.load_state_dict(state_dict, strict=False)
-        missing = [k for k in sam.state_dict() if k not in state_dict]
-        if missing:
-            print(f'[SAMMed] Pretrained keys missing: {missing}')
+        sam.load_state_dict(state_dict, strict=True)
     # Paper Sec. 3.4 / repo training loop: only the mask decoder is fine-tuned
     # (image + prompt encoders frozen via no_grad in the repo).
     for p in sam.image_encoder.parameters():

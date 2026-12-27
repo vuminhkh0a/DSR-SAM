@@ -1,7 +1,7 @@
 """SAM-novel2 training.
 
 Loss:
-    L_sup   = CE + Dice on sigmoid predictions
+    L_sup   = BCEWithLogits + Dice on logits
     L_total = L_sup
 """
 import os
@@ -12,16 +12,15 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 
-from utils.metrics import loss_ce, loss_dice
+from utils.metrics import loss_bce, loss_dice
 
 
 class SegLoss(nn.Module):
-    """L_seg = CE + Dice on sigmoid probabilities."""
+    """L_seg = BCEWithLogits + Dice on logits."""
 
     def forward(self, logits, targets):
-        probs = torch.sigmoid(logits)
-        ce = loss_ce(probs, targets)
-        dice = loss_dice(probs, targets)
+        ce = loss_bce(logits, targets)
+        dice = loss_dice(logits, targets)
         return ce + dice, ce, dice
 
 
@@ -128,8 +127,8 @@ def validate_epoch(model, loader, device):
 
         outputs = model(images, multimask_output=False,
                         image_size=images.shape[-1], bbox_input=bbox)
-        probs = torch.sigmoid(outputs['masks'].float())
-        sup = (loss_ce(probs, masks) + loss_dice(probs, masks)) / 2
+        logits = outputs['masks'].float()
+        sup = (loss_bce(logits, masks) + loss_dice(logits, masks)) / 2
         running_total += sup.item()
         running_sup += sup.item()
 

@@ -787,13 +787,16 @@ def _load_from(sam, state_dict, image_size, vit_patch_size,
     """
     ega = encoder_global_attn_indexes
     sam_dict = sam.state_dict()
-    except_keys = ['mask_tokens', 'output_hypernetworks_mlps',
-                   'iou_prediction_head']
+    except_keys = ('mask_tokens', 'output_hypernetworks_mlps',
+                   'iou_prediction_head', 'prompt_encoder.')
+    excluded = {k for k in state_dict if any(e in k for e in except_keys)}
+    unexpected = sorted(k for k in state_dict
+                        if k not in excluded and k not in sam_dict)
+    if unexpected:
+        raise RuntimeError(
+            f'Unexpected SAM checkpoint keys: {unexpected}')
     new_state_dict = {k: v for k, v in state_dict.items()
-                      if k in sam_dict.keys()
-                      and except_keys[0] not in k
-                      and except_keys[1] not in k
-                      and except_keys[2] not in k}
+                      if k in sam_dict and k not in excluded}
     pos_embed = new_state_dict['image_encoder.pos_embed']
     token_size = int(image_size // vit_patch_size)
     if pos_embed.shape[1] != token_size:
@@ -816,8 +819,13 @@ def _load_from(sam, state_dict, image_size, vit_patch_size,
                 rel_pos_params, (token_size * 2 - 1, w),
                 mode='bilinear', align_corners=False)
             new_state_dict[k] = rel_pos_params[0, 0, ...]
+    mismatched = sorted(k for k, v in new_state_dict.items()
+                        if v.shape != sam_dict[k].shape)
+    if mismatched:
+        raise RuntimeError(
+            f'SAM checkpoint shape mismatches: {mismatched}')
     sam_dict.update(new_state_dict)
-    sam.load_state_dict(sam_dict)
+    sam.load_state_dict(sam_dict, strict=True)
 
 
 def build_dapsam(checkpoint=None, model_type='vit_b', image_size=256,

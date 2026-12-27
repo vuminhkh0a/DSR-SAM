@@ -14,17 +14,16 @@ import torch
 import torch.nn.functional as F
 import torch.optim as optim
 
-from utils.metrics import loss_ce, loss_dice, metric_dice_iou_prec_rec_hd95
+from utils.metrics import loss_bce, loss_dice, metric_dice_iou_prec_rec_hd95
 from utils.checkpoint import save_trainable
 
 
 class SegLoss(torch.nn.Module):
-    """L_seg = BCEWithLogits + Dice on the sigmoid probabilities."""
+    """L_seg = BCEWithLogits + Dice on logits."""
 
     def forward(self, logits, targets):
-        probs = torch.sigmoid(logits)
-        bce = F.binary_cross_entropy_with_logits(logits, targets.float())
-        dice = loss_dice(probs, targets.float())
+        bce = loss_bce(logits, targets.float())
+        dice = loss_dice(logits, targets.float())
         return bce + dice, bce, dice
 
 
@@ -77,9 +76,9 @@ def validate_epoch(model, loader, device):
 
         outputs = model(images, multimask_output=False,
                         image_size=images.shape[-1], bbox_input=bbox)
-        probs = torch.sigmoid(outputs['masks'].float())
-        running_loss += (0.5 * F.binary_cross_entropy(probs, masks)
-                         + 0.5 * loss_dice(probs, masks)).item()
+        logits = outputs['masks'].float()
+        running_loss += (0.5 * loss_bce(logits, masks)
+                         + 0.5 * loss_dice(logits, masks)).item()
 
 
     n = max(len(loader), 1)

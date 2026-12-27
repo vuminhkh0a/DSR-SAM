@@ -13,13 +13,10 @@ from utils.metrics import metric_dice_iou_prec_rec_hd95, save_results
 @torch.no_grad()
 def test_masam_on_target(model, target_name, device, image_size, batch_size,
                          num_workers, pin_memory, source_names, write_results=True,
-                         model_type='vit_b', weight_tag='best',
-                         prompt_method='gt', yolo_size='m', source_name=None):
+                         model_type='vit_b', weight_tag='best'):
     model.eval()
     loader = get_masam_target_loader(target_name, image_size, batch_size,
-                                     num_workers, pin_memory, split='test',
-                                     prompt_method=prompt_method, yolo_size=yolo_size,
-                                     source_name=source_name)
+                                     num_workers, pin_memory, split='test')
 
     running_dice = 0.0
     running_iou = 0.0
@@ -35,7 +32,7 @@ def test_masam_on_target(model, target_name, device, image_size, batch_size,
         with torch.autocast(device_type='cuda', dtype=torch.float16):
             outputs = model(images, multimask_output=False, image_size=images.shape[-1],
                             bbox_input=bbox)
-        probs = torch.softmax(outputs['low_res_logits'].float(), dim=1)[:, 1:2]
+        probs = torch.sigmoid(outputs['low_res_logits'].float())
 
         results = metric_dice_iou_prec_rec_hd95(y_pred=probs, y_true=masks,
                                                 with_hd95=True, threshold=0.5)

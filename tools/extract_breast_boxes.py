@@ -76,7 +76,8 @@ def _manifest_entries(name, image_size, tightness):
             entries.append({
                 'image': image_path,
                 'mask': mask_path,
-                'boxes': extract_boxes_from_mask(mask_path, image_size, tightness),
+                'boxes': extract_boxes_from_mask(mask_path, image_size, tightness,
+                                                 dataset=name),
             })
     return entries
 

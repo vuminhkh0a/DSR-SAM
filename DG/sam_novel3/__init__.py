@@ -34,7 +34,7 @@ Two-way attention (``use_two_way_fusion=True``):
     with MBPF-MoE off no novel module exists.
 
 Loss:
-    L_sup   = CE + Dice on sigmoid predictions
+    L_sup   = BCEWithLogits + Dice on logits
     L_total = L_sup + L_imp + L_load (MoE balance losses, train only)
 
 Entry points:

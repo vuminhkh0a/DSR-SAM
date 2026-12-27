@@ -19,13 +19,10 @@ from utils.metrics import metric_dice_iou_prec_rec_hd95, save_results
 def test_ultrasam_on_target(model, target_name, device, image_size,
                             batch_size, num_workers, pin_memory,
                             model_type='vit_b', write_results=True,
-                            weight_tag='testonly', prompt_method='gt', yolo_size='m',
-                            source_name=None):
+                            weight_tag='testonly'):
     model.eval()
     loader = get_ultrasam_target_loader(target_name, image_size, batch_size,
-                                        num_workers, pin_memory, split='test',
-                                        prompt_method=prompt_method, yolo_size=yolo_size,
-                                        source_name=source_name)
+                                        num_workers, pin_memory, split='test')
     scale = NATIVE_SIZE / image_size
 
     running_dice = 0.0

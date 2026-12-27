@@ -2,10 +2,7 @@ import os
 import sys
 import time
 import torch
-import torch.nn.functional as F
-import numpy as np
-from utils.metrics import loss_ce, loss_dice, metric_dice_iou_prec_rec_hd95
-from utils.eval import evaluate
+from utils.metrics import loss_bce, loss_dice
 
 
 def repeat_dataloader(loader):
@@ -29,7 +26,7 @@ def train_dn_epoch(model, loaders, device, optimizer):
                 masks = masks.to(device, non_blocking=True)
                 domain_label = torch.full((images.shape[0],), domain_id, dtype=torch.long, device=device)
                 preds = model(images, domain_label=domain_label)
-                loss = 0.5 * F.binary_cross_entropy(preds, masks) + 0.5 * loss_dice(preds, masks)
+                loss = 0.5 * loss_bce(preds, masks) + 0.5 * loss_dice(preds, masks)
                 optimizer.zero_grad(set_to_none=True)
                 loss.backward()
                 optimizer.step()
@@ -46,7 +43,7 @@ def train_dn_epoch(model, loaders, device, optimizer):
                 masks = masks.to(device, non_blocking=True)
                 domain_label = torch.full((images.shape[0],), domain_id, dtype=torch.long, device=device)
                 preds = model(images, domain_label=domain_label)
-                loss = 0.5 * F.binary_cross_entropy(preds, masks) + 0.5 * loss_dice(preds, masks)
+                loss = 0.5 * loss_bce(preds, masks) + 0.5 * loss_dice(preds, masks)
                 optimizer.zero_grad(set_to_none=True)
                 loss.backward()
                 optimizer.step()
@@ -57,14 +54,29 @@ def train_dn_epoch(model, loaders, device, optimizer):
     return total_loss / max(total_count, 1)
 
 
+def _validation_loss(model, val_loader, device, domain_label=None):
+    model.eval()
+    running_loss = 0.0
+    with torch.no_grad():
+        for images, masks in val_loader:
+            images = images.to(device, non_blocking=True)
+            masks = masks.to(device, non_blocking=True)
+            if domain_label is not None:
+                dl = torch.full((images.shape[0],), domain_label,
+                                dtype=torch.long, device=device)
+                preds = model(images, domain_label=dl)
+            else:
+                preds = model(images)
+            loss = (0.5 * loss_bce(preds, masks)
+                    + 0.5 * loss_dice(preds, masks))
+            running_loss += loss.item()
+    return running_loss / len(val_loader)
+
+
 def validate_epoch(model, val_loader, device, domain_id=0):
-    avg_loss, avg_dice, avg_iou, avg_prec, avg_rec, avg_hd95 = evaluate(
-        model=model, model_name='Unet2D_DN', device=device,
-        loader=val_loader, with_loss=True, with_hd95=False,
-        print_results=False, write_results=False,
-        domain_label=domain_id, with_metrics=False,
-    )
-    return avg_loss, avg_dice, avg_iou, avg_prec, avg_rec, avg_hd95
+    avg_loss = _validation_loss(model, val_loader, device,
+                                domain_label=domain_id)
+    return avg_loss, 0.0, 0.0, 0.0, 0.0, 0.0
 
 
 def format_duration(seconds):
@@ -129,12 +141,8 @@ def train_dn(model, loaders, val_loader, device, optimizer, scheduler, n_epochs,
 
 
 def validate_dn(model, val_loader, device, domain_id=0):
-    avg_loss, _, _, _, _, _ = evaluate(
-        model=model, model_name='Unet2D_DN', device=device,
-        loader=val_loader, with_loss=True, with_hd95=False,
-        print_results=False, write_results=False,
-        domain_label=domain_id, with_metrics=False,
-    )
+    avg_loss = _validation_loss(model, val_loader, device,
+                                domain_label=domain_id)
     print(f'Source Val Loss: {avg_loss:.4f}')
     sys.stdout.flush()
     return {'loss': avg_loss}

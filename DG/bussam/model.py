@@ -999,14 +999,19 @@ def _load_from(model, state_dict, image_size, patch_size):
     """Partial SAM load (repo load_from2): matching shapes copied, global
     rel_pos interpolated, BUSSAM-only params keep their init."""
     sam_dict = model.state_dict()
+    normalized = {}
     clean = {}
     for k, v in state_dict.items():
-        k = k[7:] if k.startswith('module.') else k
-        if k in sam_dict and sam_dict[k].shape == v.shape:
-            clean[k] = v
+        nk = k[7:] if k.startswith('module.') else k
+        normalized[nk] = v
+        if nk in sam_dict and sam_dict[nk].shape == v.shape:
+            clean[nk] = v
+    unexpected = sorted(k for k in normalized if k not in sam_dict)
+    if unexpected:
+        raise RuntimeError(
+            f'Unexpected SAM checkpoint keys: {unexpected}')
     token_size = int(image_size // patch_size)
-    for k, v in state_dict.items():
-        k = k[7:] if k.startswith('module.') else k
+    for k, v in normalized.items():
         if ('rel_pos' in k and k in sam_dict and k not in clean
                 and sam_dict[k].dim() == 2 and v.dim() == 2
                 and sam_dict[k].shape[1] == v.shape[1]):
@@ -1016,13 +1021,21 @@ def _load_from(model, state_dict, image_size, patch_size):
                                     mode='bilinear', align_corners=False)
             clean[k] = resized[0, 0, ...]
     if 'image_encoder.pos_embed' in sam_dict:
-        pos = state_dict.get('image_encoder.pos_embed',
-                             state_dict.get('module.image_encoder.pos_embed'))
+        pos = normalized.get('image_encoder.pos_embed')
         if pos is not None and pos.shape == sam_dict[
                 'image_encoder.pos_embed'].shape:
             clean['image_encoder.pos_embed'] = pos
+    unloaded = sorted(k for k in normalized if k not in clean)
+    if unloaded:
+        raise RuntimeError(
+            f'SAM checkpoint keys not loaded: {unloaded}')
+    mismatched = sorted(k for k, v in clean.items()
+                        if v.shape != sam_dict[k].shape)
+    if mismatched:
+        raise RuntimeError(
+            f'SAM checkpoint shape mismatches: {mismatched}')
     sam_dict.update(clean)
-    model.load_state_dict(sam_dict)
+    model.load_state_dict(sam_dict, strict=True)
     return len(clean)
 
 

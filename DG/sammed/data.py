@@ -25,7 +25,7 @@ import torch
 from torch.utils.data import Dataset
 from torchvision.transforms import functional as tf
 
-from utils.data import _make_loader, get_datasets
+from utils.data import _make_loader, get_paths
 from utils.data_io import read_image_mask
 
 IMAGE_SIZE = 512        # per-patch resolution (repo prostate loads at 512)
@@ -65,12 +65,14 @@ class SAMMedDataset(Dataset):
     Returns (image [3,512,512], mask [1,512,512], bbox [4], id) per slice.
     """
 
-    def __init__(self, images, masks, box_dir, perturb=False, image_size=IMAGE_SIZE):
+    def __init__(self, images, masks, box_dir, perturb=False, image_size=IMAGE_SIZE,
+                 name=None):
         self.images = images
         self.masks = masks
         self.box_dir = box_dir
         self.perturb = perturb
         self.image_size = image_size
+        self.name = name
         self.ids = [_image_id(p) for p in images]
 
     def __len__(self):
@@ -94,7 +96,8 @@ class SAMMedDataset(Dataset):
         return torch.as_tensor(box, dtype=torch.float32)
 
     def __getitem__(self, i):
-        image, mask = read_image_mask(self.images[i], self.masks[i], self.image_size)
+        image, mask = read_image_mask(self.images[i], self.masks[i],
+                                      self.image_size, dataset=self.name)
         image = preprocess_image(image)
         bbox = self._get_bbox(self.ids[i], mask)
         return image, mask, bbox, self.ids[i]
@@ -148,9 +151,7 @@ def unmerge_batch(merged_masks, mbz, row_num, col_num, image_size=IMAGE_SIZE,
 
 
 def _collect_split(name, image_size, split):
-    train_ds, valid_ds, test_ds = get_datasets(name=name, image_size=image_size, transform=None)
-    ds = {'train': train_ds, 'val': valid_ds, 'test': test_ds}[split]
-    return ds.images, ds.masks
+    return get_paths(name, split)
 
 
 def get_sammed_loaders(source_name, box_dir, image_size, batch_size,
@@ -162,9 +163,9 @@ def get_sammed_loaders(source_name, box_dir, image_size, batch_size,
     print(f'Dataset: {source_name} | Source val: {len(val_imgs)}')
 
     train_dataset = SAMMedDataset(train_imgs, train_masks, box_dir, perturb=True,
-                                  image_size=image_size)
+                                  image_size=image_size, name=source_name)
     val_dataset = SAMMedDataset(val_imgs, val_masks, box_dir, perturb=False,
-                                image_size=image_size)
+                                image_size=image_size, name=source_name)
 
     train_loader = _make_loader(train_dataset, batch_size, shuffle=True,
                                 num_workers=num_workers, pin_memory=pin_memory,
@@ -179,7 +180,8 @@ def get_sammed_target_loader(target_name, box_dir, image_size, batch_size,
                              num_workers, pin_memory, split='test'):
     """Target loader with refined box prompts (split='test' by default)."""
     imgs, masks = _collect_split(target_name, image_size, split)
-    dataset = SAMMedDataset(imgs, masks, box_dir, perturb=False, image_size=image_size)
+    dataset = SAMMedDataset(imgs, masks, box_dir, perturb=False,
+                            image_size=image_size, name=target_name)
     loader = _make_loader(dataset, batch_size=batch_size, shuffle=False,
                           num_workers=num_workers, pin_memory=pin_memory)
     return loader
@@ -194,9 +196,11 @@ def get_resnet_loaders(source_name, image_size, batch_size, num_workers,
     print(f'Dataset: {source_name} | Resnet val: {len(val_imgs)}')
 
     train_dataset = SAMMedDataset(train_imgs, train_masks, box_dir=None,
-                                  perturb=False, image_size=image_size)
+                                  perturb=False, image_size=image_size,
+                                  name=source_name)
     val_dataset = SAMMedDataset(val_imgs, val_masks, box_dir=None,
-                                perturb=False, image_size=image_size)
+                                perturb=False, image_size=image_size,
+                                name=source_name)
 
     train_loader = _make_loader(train_dataset, batch_size, shuffle=True,
                                 num_workers=num_workers, pin_memory=pin_memory,

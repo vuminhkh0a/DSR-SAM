@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Build the DSR-SAM2 ablation table from logs_results/results.json into tables.tex.
 
-Reads the three seed runs per ablation case. Both naming schemes are accepted:
-  * run_sota: ..._best_yolov8x_seed42 / _seed0 / _seed100
-  * legacy:   no seed suffix -> seed 42, _seed0 -> seed 0, _seed100 -> seed 100
+Reads the three seed runs per ablation case. The legacy naming scheme is
+accepted: no seed suffix -> seed 42, _seed0 -> seed 0, _seed100 -> seed 100.
 
 Reports mean +/- sample standard deviation (ddof=1) over the three seeds.
 Best mean per metric per source->target group is bold; HD95 uses the
@@ -63,15 +62,11 @@ TARGETS_FOR = {
     'USOVA': ('OTU', 'OVATUS'),
 }
 
-# Accepts the run_sota names written by the 8-variant study
-#   ..._best_yolov8x_seed<seed>
-# as well as the older
-#   ..._seed<seed>_sam_s_..._best   (and no suffix for seed 42).
+# Accepts the legacy names ..._seed<seed>_sam_s_..._best (no suffix for seed 42).
 NAME_RE = re.compile(
     r'^(?P<gpu>gpu\d+|cpu)_vit_b_dsr_sam2_ab_(?P<tag>.+?)'
     r'(?:_seed(?P<seed_old>\d+))?_sam_s_'
-    r'(?P<source>OTU|OVATUS|USOVA)_t_(?P<target>OTU|OVATUS|USOVA)_best'
-    r'(?:_yolov8x_seed(?P<seed_new>\d+))?$'
+    r'(?P<source>OTU|OVATUS|USOVA)_t_(?P<target>OTU|OVATUS|USOVA)_best$'
 )
 
 
@@ -88,9 +83,7 @@ def load_runs():
         if tag not in TAGS:
             continue
         seed_old = m.group('seed_old')
-        seed_new = m.group('seed_new')
-        seed = (int(seed_new) if seed_new is not None
-                else 42 if seed_old is None else int(seed_old))
+        seed = 42 if seed_old is None else int(seed_old)
         key = (tag, m.group('source'), m.group('target'))
         by_seed = runs.setdefault(key, {})
         if seed in by_seed:

@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 import torch
 from torch.utils.data import Dataset
-from utils.data import get_datasets, _make_loader
+from utils.data import get_paths, _make_loader
 from utils.data_io import load_image, load_mask
 from utils.seed import set_seed
 
@@ -12,10 +12,12 @@ set_seed()
 class _MISegNetPairedDataset(Dataset):
     def __init__(self, source_name, image_size, limit=None):
         super().__init__()
-        train_ds, valid_ds, _ = get_datasets(name=source_name, image_size=image_size, transform=None)
-        self.images = train_ds.images + valid_ds.images
-        self.masks = train_ds.masks + valid_ds.masks
+        train_images, train_masks = get_paths(source_name, 'train')
+        valid_images, valid_masks = get_paths(source_name, 'val')
+        self.images = train_images + valid_images
+        self.masks = train_masks + valid_masks
         self.image_size = image_size
+        self.name = source_name
         self.weights_aug = np.array([5, 2, 1, 4, 3], dtype=np.float32)
         self.prob_list = np.array([0.111, 0.222, 0.333, 0.444, 0.555, 0.666, 0.777, 0.888, 0.999])
         if limit is not None:
@@ -27,7 +29,7 @@ class _MISegNetPairedDataset(Dataset):
 
     def __getitem__(self, i):
         img = load_image(self.images[i], self.image_size)
-        mask = load_mask(self.masks[i], self.image_size)
+        mask = load_mask(self.masks[i], self.image_size, dataset=self.name)
 
         img_uint8 = (img * 255).astype(np.uint8)
         mask_uint8 = (mask * 255).astype(np.uint8)

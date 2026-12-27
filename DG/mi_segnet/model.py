@@ -141,7 +141,6 @@ class SegDecoder(nn.Module):
             UpConv2d_s2(features, features),
             Res_layer(features, features, blocks=num_blocks, stride=1),
             nn.Conv2d(features, out_channels, kernel_size=1),
-            nn.Sigmoid()
         )
 
     def forward(self, x):

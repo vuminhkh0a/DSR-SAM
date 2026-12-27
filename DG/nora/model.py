@@ -704,13 +704,20 @@ def _load_from(model, state_dict, image_size, vit_patch_size,
                encoder_global_attn_indexes):
     ega = encoder_global_attn_indexes
     sam_dict = model.state_dict()
+    except_keys = ('mask_tokens', 'output_hypernetworks_mlps',
+                   'iou_prediction_head', 'prompt_encoder.')
+    excluded = {k for k in state_dict if any(e in k for e in except_keys)}
+    unexpected = sorted(k for k in state_dict
+                        if k not in excluded and k not in sam_dict)
+    if unexpected:
+        raise RuntimeError(
+            f'Unexpected SAM checkpoint keys: {unexpected}')
     new_state_dict = {k: v for k, v in state_dict.items()
-                      if k in sam_dict.keys()
-                      and v.shape == sam_dict[k].shape}
+                      if k in sam_dict and k not in excluded}
     token_size = int(image_size // vit_patch_size)
-    ckpt_token = int(state_dict['image_encoder.pos_embed'].shape[1])
+    ckpt_token = int(new_state_dict['image_encoder.pos_embed'].shape[1])
     if ckpt_token != token_size:
-        pos_embed = state_dict['image_encoder.pos_embed']
+        pos_embed = new_state_dict['image_encoder.pos_embed']
         pos_embed = pos_embed.permute(0, 3, 1, 2)
         pos_embed = F.interpolate(pos_embed, (token_size, token_size),
                                   mode='bilinear', align_corners=False)
@@ -719,16 +726,21 @@ def _load_from(model, state_dict, image_size, vit_patch_size,
         rel_pos_keys = [k for k in sam_dict.keys() if 'rel_pos' in k]
         for rel_pos_key in rel_pos_keys:
             num = int(rel_pos_key.split('.')[2])
-            if num in ega and rel_pos_key in state_dict:
-                rel_pos_params = state_dict[rel_pos_key]
+            if num in ega and rel_pos_key in new_state_dict:
+                rel_pos_params = new_state_dict[rel_pos_key]
                 h, w = rel_pos_params.shape
                 rel_pos_params = rel_pos_params.unsqueeze(0).unsqueeze(0)
                 rel_pos_params = F.interpolate(
                     rel_pos_params, (token_size * 2 - 1, w),
                     mode='bilinear', align_corners=False)
                 new_state_dict[rel_pos_key] = rel_pos_params[0, 0, ...]
+    mismatched = sorted(k for k, v in new_state_dict.items()
+                        if v.shape != sam_dict[k].shape)
+    if mismatched:
+        raise RuntimeError(
+            f'SAM checkpoint shape mismatches: {mismatched}')
     sam_dict.update(new_state_dict)
-    model.load_state_dict(sam_dict)
+    model.load_state_dict(sam_dict, strict=True)
 
 
 def build_nora(checkpoint=None, model_type='vit_b', image_size=256,

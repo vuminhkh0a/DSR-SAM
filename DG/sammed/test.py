@@ -58,7 +58,8 @@ def test_sammed(model, source_name, target_name, device, image_size=512,
                 model_type='vit_b', weight_tag='best'):
     model.eval()
     imgs, masks = _collect_split(target_name, image_size, 'test')
-    dataset = SAMMedDataset(imgs, masks, box_dir, perturb=False, image_size=image_size)
+    dataset = SAMMedDataset(imgs, masks, box_dir, perturb=False,
+                            image_size=image_size, name=target_name)
     test_loader = _make_loader(dataset, batch_size=batch_size, shuffle=False,
                                num_workers=num_workers, pin_memory=pin_memory,
                                drop_last=True)

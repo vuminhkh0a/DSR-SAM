@@ -15,15 +15,15 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch import optim
 
-from utils.metrics import loss_ce, loss_dice, metric_dice_iou_prec_rec_hd95
+from utils.metrics import loss_bce, loss_dice, metric_dice_iou_prec_rec_hd95
 
 
 class BCEDiceLoss(nn.Module):
     """(BCEWithLogits + soft Dice) / 2."""
 
     def forward(self, logits, targets):
-        bce = F.binary_cross_entropy_with_logits(logits, targets.float())
-        dice = loss_dice(torch.sigmoid(logits), targets.float())
+        bce = loss_bce(logits, targets.float())
+        dice = loss_dice(logits, targets.float())
         return 0.5 * bce + 0.5 * dice
 
 
@@ -67,10 +67,9 @@ def validate_epoch(model, loader, device, criterion):
         images = images.to(device, non_blocking=True)
         masks = masks.to(device, non_blocking=True)
 
-        logits = model(images)
-        probs = torch.sigmoid(logits.float())
+        logits = model(images).float()
 
-        running_loss += (0.5 * F.binary_cross_entropy(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
+        running_loss += (0.5 * loss_bce(logits, masks) + 0.5 * loss_dice(logits, masks)).item()
 
     n = max(len(loader), 1)
     return (running_loss / n, running_dice / n * 100, running_iou / n * 100,

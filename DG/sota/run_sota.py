@@ -13,10 +13,8 @@ DSR-SAM2 ablation:
   * seeds 42, 0, 100 by default; every source/variant/seed overwrites ONE
     checkpoint at
     ``weights/dsr_sam2/vit_b_dsr_sam2_ablation_overwrite_best.pth``.
-  * box prompts are selected by ``SOTA_PROMPT_METHOD`` / ``SOTA_PROMPT_TAG``:
-    ``gt`` -> manual boxes from ``box_coords/box_coords.json`` (tag
-    ``manual``, default), ``yolov8`` -> ``box_coords/box_coords_yolov8_<size>.json``
-    (tag ``yolov8x``).
+  * box prompts are manual GT boxes from ``box_coords/box_coords.json``
+    (tag ``manual`` by default, configurable with ``SOTA_PROMPT_TAG``).
   * results appended to ``logs_results/results.json`` as
     ``vit_b_dsr_sam2_ab2_<tag>_sam_s_<source>_t_<target>_best_<prompt>_seed<seed>``.
   * for one process per seed, set ``SOTA_SEEDS``, ``SOTA_LOG_FILE``,
@@ -67,8 +65,6 @@ import utils.metrics as metrics_utils
 #   SOTA_SEEDS          e.g. "42" or "42,0,100"  (default 42,0,100)
 #   SOTA_LOG_FILE       log path                (default <root>/logs_results/log.txt)
 #   SOTA_RESULTS_FILE   results path            (default logs_results/results.json)
-#   SOTA_PROMPT_METHOD  'gt' (manual boxes, default) or 'yolov8'
-#   SOTA_PROMPT_YOLO_SIZE  YOLOv8 size if 'yolov8' is selected (default 'x')
 #   SOTA_PROMPT_TAG     suffix tag in result names (default 'manual')
 #   SOTA_WEIGHT_PREFIX  checkpoint name prefix  (default dsr_sam2_ablation_overwrite)
 #   SOTA_WEIGHT_SUFFIX  checkpoint tag suffix   (default none)
@@ -97,19 +93,11 @@ def _parse_seeds(raw):
 
 # Fixed benchmark protocol for this runner. SOTA_SEEDS lets run.sh launch
 # one process per seed; omit it to keep the original 42 -> 0 -> 100 loop.
-# Prompt source is configurable so the same runner can use manual boxes
-# (box_coords/box_coords.json) or YOLOv8-predicted boxes without code changes.
 SEEDS = _parse_seeds(os.environ['SOTA_SEEDS']) if os.environ.get('SOTA_SEEDS') \
     else (42, 0, 100)
-PROMPT_METHOD = (os.environ.get('SOTA_PROMPT_METHOD', 'gt').strip()
-                 or 'gt')
-PROMPT_YOLO_SIZE = (os.environ.get('SOTA_PROMPT_YOLO_SIZE', 'x').strip()
-                    or 'x')
 PROMPT_TAG = (os.environ.get('SOTA_PROMPT_TAG', 'manual').strip()
               or 'manual')
-PROMPT_FILE = ('box_coords/box_coords.json'
-               if PROMPT_METHOD.lower() in ('gt', 'manual')
-               else f'box_coords/box_coords_yolov8_{PROMPT_YOLO_SIZE}.json')
+PROMPT_FILE = 'box_coords/box_coords.json'
 
 
 def _stdout_is_log_file():
@@ -460,8 +448,6 @@ def _run_sam_novel2(module, datasets, combo=None, combo_domains=None):
     # SOTA default for the proposed model (mirrors DG/sam_novel2/main.py).
     base_cfg['moe_num_experts'] = 24
     base_cfg['moe_top_k'] = 3
-    base_cfg['prompt_method'] = PROMPT_METHOD
-    base_cfg['prompt_yolo_size'] = PROMPT_YOLO_SIZE
     base_cfg['n_epochs'] = int(os.environ.get('SOTA_EPOCHS', 100))
     base_cfg['patience'] = int(os.environ.get('SOTA_PATIENCE', 20))
     base_cfg['save_last_epoch'] = False
@@ -536,10 +522,6 @@ def run_method(name, sources, combo_domains, combo=None):
     base_cfg['patience'] = int(os.environ.get('SOTA_PATIENCE', 20))
     if 'resnet_epochs' in base_cfg:
         base_cfg['resnet_epochs'] = base_cfg['n_epochs']
-    # Fixed protocol: manual GT prompt boxes for box-consuming methods.
-    if name not in AUTO_PROMPT_METHODS:
-        base_cfg['prompt_method'] = PROMPT_METHOD
-        base_cfg['prompt_yolo_size'] = PROMPT_YOLO_SIZE
     # One best checkpoint per source; no _last / experiment checkpoints.
     base_cfg['save_last_epoch'] = False
     base_cfg['experiment_process_save_epochs'] = False
@@ -629,8 +611,6 @@ def run_dsr_sam2_ablation_study(dry_run=False, study=None):
     overwrite_dir = os.environ.get('SOTA_WEIGHT_DIR', '').strip() \
         or os.path.join('weights', 'dsr_sam2')
     base_cfg.update({
-        'prompt_method': PROMPT_METHOD,
-        'prompt_yolo_size': PROMPT_YOLO_SIZE,
         'save_last_epoch': False,
         'experiment_process_save_epochs': False,
         'overwrite_name': overwrite_name,
@@ -681,7 +661,7 @@ def run_dsr_sam2_ablation_study(dry_run=False, study=None):
     print(f'# sources  : {sources_desc}')
     print(f'# trainings: {len(runs)} source(s) x {len(DSR_SAM2_ABLATIONS)} '
           f'variants x {len(SEEDS)} seeds = {n_trainings}')
-    print(f'# prompt   : {PROMPT_TAG} ({PROMPT_METHOD}, file {PROMPT_FILE})')
+    print(f'# prompt   : {PROMPT_TAG} (manual, file {PROMPT_FILE})')
     print(f'# config   : rank={base_cfg["rank"]} '
           f'cba_last_n={base_cfg["cba_last_n"]} '
           f'cka_loss_weight={base_cfg["cka_loss_weight"]} '
@@ -904,7 +884,7 @@ def main(argv=None):
     print(f'# seeds   : {list(SEEDS)}')
     print(f'# epochs  : {os.environ.get("SOTA_EPOCHS", 100)} | '
           f'patience: {os.environ.get("SOTA_PATIENCE", 20)}')
-    print(f'# prompt  : {PROMPT_TAG} ({PROMPT_METHOD}, file {PROMPT_FILE})')
+    print(f'# prompt  : {PROMPT_TAG} (manual, file {PROMPT_FILE})')
     print(f'# prompt file: {PROMPT_FILE}')
     print(f'# no GT prompt injected for: {sorted(AUTO_PROMPT_METHODS)}')
     print(f'# results : {metrics_utils.RESULT_FILE} with suffix _{PROMPT_TAG}_seed<seed>')

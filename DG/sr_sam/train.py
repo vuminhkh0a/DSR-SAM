@@ -1,9 +1,9 @@
 """
 SR-SAM training (paper Sec. 2.2-2.3 + repo sam_lora_image_encoder.py).
 
-  * Loss: L = L_seg + lambda * L_distill, with L_seg = CE + Dice (paper
-    Sec. 2.3, "combination of cross entropy loss and dice loss") computed
-    on the 256-res sigmoid predictions, and L_distill = mean binary KL
+  * Loss: L = L_seg + lambda * L_distill, with L_seg = BCEWithLogits + Dice
+    (paper Sec. 2.3, "combination of cross entropy loss and dice loss")
+    computed on the 256-res logits, and L_distill = mean binary KL
     divergence between the EMA teacher and the LoRA student (Eq. 4).
   * Optimizer: AdamW (filtered to trainable params, weight_decay 0.1),
     base_lr = 5e-4 with a linear warm-up of 250 iterations (paper Sec. 3).
@@ -24,19 +24,18 @@ import torch.nn as nn
 import torch.optim as optim
 
 from DG.sr_sam.model import ema_update
-from utils.metrics import loss_ce, loss_dice, metric_dice_iou_prec_rec_hd95
+from utils.metrics import loss_bce, loss_dice, metric_dice_iou_prec_rec_hd95
 
 
 class SegLoss(nn.Module):
-    """L_seg = CE + Dice on sigmoid probabilities."""
+    """L_seg = BCEWithLogits + Dice on logits."""
 
     def __init__(self):
         super(SegLoss, self).__init__()
 
     def forward(self, logits, targets):
-        probs = torch.sigmoid(logits)
-        ce = F.binary_cross_entropy_with_logits(logits, targets)
-        dice = loss_dice(probs, targets)
+        ce = loss_bce(logits, targets)
+        dice = loss_dice(logits, targets)
         return ce + dice, ce, dice
 
 
@@ -127,10 +126,10 @@ def validate_epoch(model, loader, device):
 
         outputs = model(images, multimask_output=False, image_size=images.shape[-1],
                         bbox_input=bbox, ema=True)
-        probs = torch.sigmoid(outputs['masks'].float())
+        logits = outputs['masks'].float()
         # Validation loss is not defined in the paper/repo (train.py is not
         # released); use the benchmark convention (bce + dice) / 2.
-        running_loss += ((F.binary_cross_entropy(probs, masks) + loss_dice(probs, masks)) / 2).item()
+        running_loss += ((loss_bce(logits, masks) + loss_dice(logits, masks)) / 2).item()
 
 
     n = len(loader)

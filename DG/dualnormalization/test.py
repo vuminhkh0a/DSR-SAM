@@ -57,7 +57,7 @@ def test_dn_on_target(model, target_loader, device, num_domains, stored_means, s
                     best_dis = new_dis
                     best_preds = preds
 
-            best_preds_np = best_preds.cpu().numpy()
+            best_preds_np = torch.sigmoid(best_preds).cpu().numpy()
             for b in range(images.shape[0]):
                 pred = best_preds_np[b:b+1]
                 gt = masks_np[b:b+1]

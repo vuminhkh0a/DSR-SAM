@@ -92,7 +92,6 @@ def _env(seed, results_file, extra=None, device=None):
     env = os.environ.copy()
     env['SEED'] = str(seed)
     env['PYTHONHASHSEED'] = str(seed)
-    env.setdefault('PROMPT_METHOD', 'gt')
     env['SAM_NOVEL2_RESULTS_FILE'] = results_file
     env['SAM_NOVEL2_WEIGHT_DIR'] = WEIGHT_DIR
     if device:

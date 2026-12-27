@@ -1,6 +1,5 @@
 import gc
 import torch
-from torch.utils.data import DataLoader
 
 
 def cleanup_resources(device=None):
@@ -25,8 +24,7 @@ class SequentialDomainRunner:
         runner = SequentialDomainRunner(device, generator, worker_init_fn)
         for domain in domains:
             with runner.domain_context():
-                loader = runner.create_loader(dataset, ...)
-                # train, evaluate ...
+                # create/register loaders, train, evaluate ...
             # all loaders for this domain destroyed, resources cleaned
     """
 
@@ -35,18 +33,6 @@ class SequentialDomainRunner:
         self.generator = generator
         self.worker_init_fn = worker_init_fn
         self._loaders = []
-
-    def create_loader(self, dataset, batch_size, shuffle, num_workers,
-                      pin_memory, drop_last=False):
-        loader = DataLoader(
-            dataset, batch_size=batch_size, shuffle=shuffle,
-            num_workers=num_workers, pin_memory=pin_memory,
-            drop_last=drop_last,
-            generator=self.generator,
-            worker_init_fn=self.worker_init_fn,
-        )
-        self._loaders.append(loader)
-        return loader
 
     def register_loaders(self, loaders):
         if isinstance(loaders, (list, tuple)):

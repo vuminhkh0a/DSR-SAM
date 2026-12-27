@@ -770,13 +770,10 @@ def build_ultrasam(checkpoint=None, image_size=1024):
         if isinstance(raw, dict) and 'state_dict' in raw:
             # Raw mmdet checkpoint (needs mmengine to unpickle); convert.
             conv, n_src = convert_ultrasam(raw)
-            missing, unexpected = model.load_state_dict(conv, strict=False)
-            print(f'UltraSAM: converted {n_src} tensors; '
-                  f'missing={len(missing)} unexpected={len(unexpected)}')
-            if missing:
-                print('  missing:', missing)
+            model.load_state_dict(conv, strict=True)
+            print(f'UltraSAM: converted {n_src} tensors')
         else:
             # Native converted checkpoint (weights/ultrasam/ultrasam_vit_b.pth).
-            model.load_state_dict(raw)
+            model.load_state_dict(raw, strict=True)
             print(f'UltraSAM: loaded native checkpoint from {checkpoint}')
     return model

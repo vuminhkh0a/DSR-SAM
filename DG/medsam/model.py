@@ -650,32 +650,6 @@ VIT_CONFIGS = {
 }
 
 
-def _load_from(model, state_dict, image_size, vit_patch_size,
-               encoder_global_attn_indexes):
-    # pos_embed stays at the 1024 scale (forward interpolates it), so it
-    # loads directly; only global-block rel_pos tables (sized for the 1024
-    # grid) are interpolated to the working grid.
-    ega = encoder_global_attn_indexes
-    sam_dict = model.state_dict()
-    new_state_dict = {k: v for k, v in state_dict.items()
-                      if k in sam_dict.keys()
-                      and v.shape == sam_dict[k].shape}
-    token_size = int(image_size // vit_patch_size)
-    rel_pos_keys = [k for k in sam_dict.keys() if 'rel_pos' in k]
-    for rel_pos_key in rel_pos_keys:
-        num = int(rel_pos_key.split('.')[2])
-        if num in ega and rel_pos_key not in new_state_dict:
-            rel_pos_params = state_dict[rel_pos_key]
-            h, w = rel_pos_params.shape
-            rel_pos_params = rel_pos_params.unsqueeze(0).unsqueeze(0)
-            rel_pos_params = F.interpolate(
-                rel_pos_params, (token_size * 2 - 1, w),
-                mode='bilinear', align_corners=False)
-            new_state_dict[rel_pos_key] = rel_pos_params[0, 0, ...]
-    sam_dict.update(new_state_dict)
-    model.load_state_dict(sam_dict)
-
-
 def build_medsam(checkpoint=None, model_type='vit_b', image_size=1024):
     """Build standard SAM for the official MedSAM checkpoint (test-only)."""
     assert model_type in VIT_CONFIGS
@@ -708,7 +682,6 @@ def build_medsam(checkpoint=None, model_type='vit_b', image_size=1024):
     if checkpoint is not None:
         with open(checkpoint, 'rb') as f:
             state_dict = torch.load(f, map_location='cpu', weights_only=True)
-        _load_from(model, state_dict, image_size, vit_patch_size,
-                   cfg['encoder_global_attn_indexes'])
+        model.load_state_dict(state_dict, strict=True)
         print(f'MedSAM: loaded official checkpoint from {checkpoint}')
     return model

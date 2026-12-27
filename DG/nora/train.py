@@ -1,9 +1,9 @@
 """
 Nora training (repo trainer.py).
 
-  * Loss: L = (1 - lambda) * BCE + lambda * Dice on sigmoid probabilities
-    (repo calc_loss, dice_param = 0.8; BCE/dice follow repo utils.py:
-    BCELoss and global-batch dice with smooth 1.0).
+  * Loss: L = (1 - lambda) * BCEWithLogits + lambda * Dice on logits
+    (repo calc_loss, dice_param = 0.8; global-batch Dice applies sigmoid
+    with smooth 1.0).
   * Optimizer: AdamW over trainable params (adapters + prompt generator +
     mask decoder), base_lr = 5e-4, weight_decay 0.1 (repo train script).
   * LR schedule: linear warm-up for 250 iterations, then poly decay
@@ -14,20 +14,19 @@ import sys
 import time
 
 import torch
-import torch.nn.functional as F
-import torch.nn as nn
 import torch.optim as optim
 
-from utils.metrics import loss_ce, loss_dice, metric_dice_iou_prec_rec_hd95
+from utils.metrics import loss_bce, loss_dice, metric_dice_iou_prec_rec_hd95
 from utils.checkpoint import save_trainable
 
 
-def bce_loss(pred, label):
-    return nn.BCELoss()(pred, label)
+def bce_loss(logits, label):
+    return loss_bce(logits, label)
 
 
-def dice_coeff(pred, label):
+def dice_coeff(logits, label):
     """Repo utils.py dice_coeff (smooth=1.0, global batch sum)."""
+    pred = torch.sigmoid(logits)
     smooth = 1.0
     bs = pred.size(0)
     m1 = pred.contiguous().view(bs, -1)
@@ -37,9 +36,9 @@ def dice_coeff(pred, label):
 
 
 def calc_loss(outputs, masks, dice_weight=0.8):
-    probs = torch.sigmoid(outputs['masks'])
-    loss_ce = F.binary_cross_entropy_with_logits(outputs['masks'], masks)
-    loss_dice = dice_coeff(probs, masks)
+    logits = outputs['masks']
+    loss_ce = loss_bce(logits, masks)
+    loss_dice = dice_coeff(logits, masks)
     loss = (1 - dice_weight) * loss_ce + dice_weight * loss_dice
     return loss, loss_ce, loss_dice
 
@@ -112,9 +111,9 @@ def validate_epoch(model, loader, device, cfg):
 
         outputs = model(images, multimask_output=False,
                         image_size=images.shape[-1])
-        probs = torch.sigmoid(outputs['masks'].float())
+        logits = outputs['masks'].float()
 
-        running_loss += (0.5 * F.binary_cross_entropy(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
+        running_loss += (0.5 * loss_bce(logits, masks) + 0.5 * loss_dice(logits, masks)).item()
 
     n = max(len(loader), 1)
     return (running_loss / n, running_dice / n * 100, running_iou / n * 100,

@@ -22,22 +22,21 @@ import torch
 import torch.nn.functional as F
 import torch.optim as optim
 
-from utils.metrics import loss_ce, loss_dice, metric_dice_iou_prec_rec_hd95
+from utils.metrics import loss_bce, loss_dice, metric_dice_iou_prec_rec_hd95
 from utils.checkpoint import save_trainable
 from DG.cosam.prompts import (binarize, perturb_mask, error_label,
                               error_weight, topk_points, batch_cc_boxes,
                               random_gt_points)
 
 
-def seg_loss(probs, masks):
-    return loss_dice(probs, masks) + F.binary_cross_entropy(probs, masks)
+def seg_loss(logits, masks):
+    return loss_bce(logits, masks) + loss_dice(logits, masks)
 
 
-def error_map_loss(err_probs, err, weight):
-    eps = 1e-7
-    p = err_probs.clamp(eps, 1 - eps)
-    return -(weight * err * torch.log(p)
-             + (1 - err) * torch.log(1 - p)).mean()
+def error_map_loss(err_logits, err, weight):
+    log_p = F.logsigmoid(err_logits.float())
+    log_1mp = F.logsigmoid(-err_logits.float())
+    return -(weight * err * log_p + (1 - err) * log_1mp).mean()
 
 
 def poly_lr(epoch, max_epochs, initial_lr, exponent=0.9):
@@ -51,7 +50,7 @@ def format_duration(seconds):
 
 
 def forward_passes(model, images, masks, cfg, train=True, rng=None):
-    """Run the four Alg. 1 phases; return losses and the refined probs."""
+    """Run the four Alg. 1 phases; return losses and the refined logits."""
     K = cfg['num_points']
     alpha = cfg['perturb_prob'] if train else 0.0
     image_size = images.shape[-1]
@@ -62,7 +61,7 @@ def forward_passes(model, images, masks, cfg, train=True, rng=None):
     # 1. Coarse mask (prompt-free, Eq. 1).
     coarse, _ = model.decode_coarse(image_emb, image_size)
     probs_coarse = torch.sigmoid(coarse)
-    loss_coarse = seg_loss(probs_coarse, masks)
+    loss_coarse = seg_loss(coarse, masks)
 
     # 2. Error map (Eq. 3-6).
     bin_coarse = (probs_coarse > 0.5).float()
@@ -70,7 +69,7 @@ def forward_passes(model, images, masks, cfg, train=True, rng=None):
     err_pred = model.predict_error(image_emb, pert)
     probs_err = torch.sigmoid(err_pred)
     err = error_label(bin_coarse, masks)
-    loss_err = error_map_loss(probs_err, err, error_weight(err))
+    loss_err = error_map_loss(err_pred, err, error_weight(err))
 
     # 3. Refined mask (Eq. 7): top-K error points, largest-CC box, mask.
     pt_coords, pt_labels = topk_points(probs_err.detach(), bin_coarse, K)
@@ -84,10 +83,10 @@ def forward_passes(model, images, masks, cfg, train=True, rng=None):
         sparse_prompt_embeddings=sparse_r,
         dense_prompt_embeddings=model.mask_embedding(bin_coarse),
         multimask_output=False)
-    probs_ref = torch.sigmoid(model.postprocess_masks(
+    logits_ref = model.postprocess_masks(
         low_r, input_size=(image_size, image_size),
-        original_size=(image_size, image_size)))
-    loss_ref = seg_loss(probs_ref, masks)
+        original_size=(image_size, image_size))
+    loss_ref = seg_loss(logits_ref, masks)
 
     # 4. Guided mask (Eq. 8): GT points/box/mask.
     g_coords, g_labels = random_gt_points(masks, K, rng=rng)
@@ -101,12 +100,12 @@ def forward_passes(model, images, masks, cfg, train=True, rng=None):
         sparse_prompt_embeddings=sparse_g,
         dense_prompt_embeddings=model.mask_embedding((masks > 0.5).float()),
         multimask_output=False)
-    probs_guide = torch.sigmoid(model.postprocess_masks(
+    logits_guide = model.postprocess_masks(
         low_g, input_size=(image_size, image_size),
-        original_size=(image_size, image_size)))
-    loss_guide = seg_loss(probs_guide, masks)
+        original_size=(image_size, image_size))
+    loss_guide = seg_loss(logits_guide, masks)
 
-    return loss_coarse, loss_err, loss_ref, loss_guide, probs_ref
+    return loss_coarse, loss_err, loss_ref, loss_guide, logits_ref
 
 
 def train_one_epoch(model, loader, device, optimizer, cfg, epoch,
@@ -155,9 +154,9 @@ def validate_epoch(model, loader, device, cfg):
         images = images.to(device, non_blocking=True)
         masks = masks.to(device, non_blocking=True)
 
-        lc, le, lr_, lg, probs_ref = forward_passes(
+        lc, le, lr_, lg, logits_ref = forward_passes(
             model, images, masks, cfg, train=False)
-        running_loss += (0.5 * F.binary_cross_entropy(probs_ref, masks) + 0.5 * loss_dice(probs_ref, masks)).item()
+        running_loss += (0.5 * loss_bce(logits_ref, masks) + 0.5 * loss_dice(logits_ref, masks)).item()
 
 
     n = max(len(loader), 1)

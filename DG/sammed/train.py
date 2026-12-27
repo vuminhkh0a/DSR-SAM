@@ -3,19 +3,19 @@ SAMMed training (repo resnet_prostate.py + sam_4_preprocessed_bbox.py).
 
 Stage 1 - segmentation backbone (DeepLabV3-ResNet50, output_stride=8,
 ASPP [12, 24, 36], ImageNet-pretrained backbone): trained on the single
-source domain with the repo's loss DiceCE(sigmoid=False, squared_pred=True)
-+ BCE and Adam (lr = 0.001); coarse masks are thresholded at theta_1 = 0.75
-for the mask-filtering module.
+source domain with the repo's loss DiceCE (squared_pred=True, sigmoid inside
+Dice) + BCEWithLogits and Adam (lr = 0.001); coarse masks are thresholded at
+theta_1 = 0.75 for the mask-filtering module.
 
 Stage 3 - SAM fine-tuning with refined bounding boxes: per the paper
 (Sec. 3.4) and the repo training loop, ONLY the SAM ViT-B mask decoder is
 fine-tuned - the repo wraps the image encoder and prompt encoder in
 torch.no_grad() (Adam over all SAM params, lr = 1e-4, weight_decay = 1e-3,
 fp32) with the merging strategy (4x512 -> 1024 composites) and the repo
-loss DiceCE(sigmoid=True, squared_pred=True) (MONAI reimpl.).
+loss DiceCE (squared_pred=True, sigmoid inside Dice) (MONAI reimpl.).
 
 The validation criterion is (BCE + Dice) / 2 (the paper/repo do not define
-a validation loss; it also matches utils/eval.py of the benchmark).
+a validation loss; it also matches the benchmark validation criterion).
 """
 import os
 import sys
@@ -24,28 +24,25 @@ import time
 import torch
 import torch.nn.functional as F
 
-from utils.metrics import loss_ce, loss_dice, metric_dice_iou_prec_rec_hd95
+from utils.metrics import loss_bce, loss_dice, metric_dice_iou_prec_rec_hd95
 from utils.checkpoint import save_trainable
 
 
-def dicece_loss(y_pred, y_true, sigmoid=True, smooth=1e-5):
+def dicece_loss(y_pred, y_true, smooth=1e-5):
     """MONAI DiceCELoss(squared_pred=True, reduction='mean') reimplementation."""
-    p = torch.sigmoid(y_pred) if sigmoid else y_pred
-    p2, t2 = p ** 2, y_true ** 2
+    p = torch.sigmoid(y_pred.float())
+    p2, t2 = p ** 2, y_true.float() ** 2
     dims = (2, 3)
     intersection = (p2 * t2).sum(dims)
     denominator = p2.sum(dims) + t2.sum(dims)
     dice = 1.0 - (2.0 * intersection + smooth) / (denominator + smooth)
-    if sigmoid:
-        ce = F.binary_cross_entropy_with_logits(y_pred, y_true, reduction='mean')
-    else:
-        ce = F.binary_cross_entropy(y_pred, y_true, reduction='mean')
+    ce = loss_bce(y_pred, y_true)
     return dice.mean() + ce
 
 
 def val_loss_bce_dice(y_pred, y_true):
     """(BCE + Dice) / 2 validation criterion."""
-    return 0.5 * F.binary_cross_entropy(y_pred, y_true) + 0.5 * loss_dice(y_pred, y_true)
+    return 0.5 * loss_bce(y_pred, y_true) + 0.5 * loss_dice(y_pred, y_true)
 
 
 def format_duration(seconds):
@@ -67,9 +64,8 @@ def train_one_epoch_resnet(model, loader, device, optimizer):
         masks = masks.to(device, non_blocking=True)
 
         _, mask_predictions = model(images)
-        mask_predictions = torch.sigmoid(mask_predictions)
-        loss = dicece_loss(mask_predictions, masks, sigmoid=False) + \
-            F.binary_cross_entropy(mask_predictions, masks, reduction='mean')
+        loss = dicece_loss(mask_predictions, masks) + \
+            loss_bce(mask_predictions, masks)
 
         optimizer.zero_grad()
         loss.backward()
@@ -77,7 +73,8 @@ def train_one_epoch_resnet(model, loader, device, optimizer):
 
         epoch_loss += loss.item()
         results = metric_dice_iou_prec_rec_hd95(
-            y_pred=mask_predictions, y_true=masks, with_hd95=False)
+            y_pred=torch.sigmoid(mask_predictions), y_true=masks,
+            with_hd95=False)
         running_dice += results['dice']
     return epoch_loss / len(loader), running_dice / len(loader) * 100
 
@@ -95,7 +92,6 @@ def validate_resnet(model, loader, device):
             images = images.to(device, non_blocking=True)
             masks = masks.to(device, non_blocking=True)
             _, preds = model(images)
-            preds = torch.sigmoid(preds)
             val_loss += val_loss_bce_dice(preds, masks).item()
     n = len(loader)
     return (val_loss / n,
@@ -223,7 +219,7 @@ def train_one_epoch_sam(model, loader, device, optimizer):
 
         predicted_masks, merged_masks = sam_one_step(
             model, images, masks, boxes, device)
-        loss = dicece_loss(predicted_masks, merged_masks, sigmoid=True)
+        loss = dicece_loss(predicted_masks, merged_masks)
 
         optimizer.zero_grad()
         loss.backward()
@@ -254,7 +250,7 @@ def validate_epoch_sam(model, loader, device):
             predicted_masks, merged_masks = sam_one_step(
                 model, images, masks, boxes, device)
             val_loss += val_loss_bce_dice(
-                torch.sigmoid(predicted_masks.float()), merged_masks.float()).item()
+                predicted_masks.float(), merged_masks.float()).item()
     n = len(loader)
     return (val_loss / n,
             running_dice / n * 100, running_iou / n * 100,

@@ -867,14 +867,19 @@ def _load_sam_into_samus(samus, state_dict, image_size, patch_size):
     (cnn_embed, adapters, post_pos_embed) keep their init.
     """
     samus_dict = samus.state_dict()
+    normalized = {}
     clean = {}
     for k, v in state_dict.items():
-        k = k[7:] if k.startswith('module.') else k
-        if k in samus_dict and samus_dict[k].shape == v.shape:
-            clean[k] = v
+        nk = k[7:] if k.startswith('module.') else k
+        normalized[nk] = v
+        if nk in samus_dict and samus_dict[nk].shape == v.shape:
+            clean[nk] = v
+    unexpected = sorted(k for k in normalized if k not in samus_dict)
+    if unexpected:
+        raise RuntimeError(
+            f'Unexpected SAM checkpoint keys: {unexpected}')
     token_size = int(image_size // patch_size)
-    for k, v in state_dict.items():
-        k = k[7:] if k.startswith('module.') else k
+    for k, v in normalized.items():
         if ('rel_pos' in k and k in samus_dict
                 and k not in clean
                 and samus_dict[k].dim() == 2 and v.dim() == 2
@@ -885,13 +890,21 @@ def _load_sam_into_samus(samus, state_dict, image_size, patch_size):
                                     mode='bilinear', align_corners=False)
             clean[k] = resized[0, 0, ...]
     if 'image_encoder.pos_embed' in samus_dict:
-        pos = state_dict.get('image_encoder.pos_embed',
-                             state_dict.get('module.image_encoder.pos_embed'))
+        pos = normalized.get('image_encoder.pos_embed')
         if pos is not None and pos.shape == samus_dict[
                 'image_encoder.pos_embed'].shape:
             clean['image_encoder.pos_embed'] = pos
+    unloaded = sorted(k for k in normalized if k not in clean)
+    if unloaded:
+        raise RuntimeError(
+            f'SAM checkpoint keys not loaded: {unloaded}')
+    mismatched = sorted(k for k, v in clean.items()
+                        if v.shape != samus_dict[k].shape)
+    if mismatched:
+        raise RuntimeError(
+            f'SAM checkpoint shape mismatches: {mismatched}')
     samus_dict.update(clean)
-    samus.load_state_dict(samus_dict)
+    samus.load_state_dict(samus_dict, strict=True)
     return len(clean)
 
 

@@ -16,8 +16,8 @@ def test_mi_segnet_on_target(seg_encoder, seg_decoder, target_loader, device, so
 
             normalized = (images - 0.5) / 0.5
             z = seg_encoder(normalized)
-            preds = seg_decoder(z)
-            preds_np = preds.cpu().numpy()
+            logits = seg_decoder(z)
+            preds_np = torch.sigmoid(logits).cpu().numpy()
 
             for b in range(images.shape[0]):
                 res = metric_dice_iou_prec_rec_hd95(

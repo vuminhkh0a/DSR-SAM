@@ -11,7 +11,7 @@ Repo:  https://github.com/xianlin7/SAMUS (manual SAMUS branch with
 Single-source DG: trains on ONE source domain, evaluates on the two
 held-out target domains (leave-one-out benchmark, 3 sources x 2 targets
 = 6 cases). Prompts are ground-truth bounding boxes from
-box_coords/box_coords.json (prompt_method='gt', default).
+box_coords/box_coords.json.
 """
 import os
 import sys
@@ -72,8 +72,6 @@ def run_single_source(source, targets, cfg, runner):
                 source, image_size=cfg['image_size'],
                 batch_size=cfg['batch_size'], num_workers=cfg['num_workers'],
                 pin_memory=cfg['pin_memory'],
-                prompt_method=cfg['prompt_method'],
-                yolo_size=cfg['prompt_yolo_size'],
             )
             runner.register_loaders(train_loader)
             runner.register_loaders(val_loader)
@@ -104,8 +102,6 @@ def run_single_source(source, targets, cfg, runner):
                     num_workers=cfg['num_workers'], pin_memory=cfg['pin_memory'],
                     source_name=source, model_type=cfg['model_type'],
                     write_results=cfg['write_results'], weight_tag=weight_tag,
-                    prompt_method=cfg['prompt_method'],
-                    yolo_size=cfg['prompt_yolo_size'],
                 )
             print(f'{"="*70}')
 
@@ -121,11 +117,6 @@ CONFIG = {
     'pin_memory': True,
     'device': get_device(),  # CUDA_DEVICE from y_DG/.env
     'seed': int(os.environ.get('SEED', 42)),  # RNG seed (reset per source)
-
-    # Prompt source: 'gt' -> box_coords/box_coords.json (default);
-    # 'yolov8' -> box_coords/box_coords_yolov8_<size>.json
-    'prompt_method': os.environ.get('PROMPT_METHOD', 'gt'),
-    'prompt_yolo_size': os.environ.get('PROMPT_YOLO_SIZE', 'm'),
 
     'n_epochs': 100,
     'base_lr': 0.0005,          # repo train.py --base_lr

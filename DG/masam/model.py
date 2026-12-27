@@ -17,8 +17,8 @@ Pure-PyTorch port of the official repo's bbox variant
   * All SAM pre-trained image-encoder weights are frozen; only the 2D
     adapters, FacT factors, the prompt encoder and the mask decoder are
     updated (fully fine-tuned mask decoder with progressive upsampling).
-  * Mask decoder outputs num_classes + 1 masks (channel 0 = background),
-    trained with bounding-box prompts.
+  * Mask decoder outputs 1 binary foreground logit mask, trained with
+    bounding-box prompts.
 
 The model is built at image_size=256 (input resolution) and the SAM
 pos_embed / global relative-position biases are interpolated at load time
@@ -509,7 +509,7 @@ class MaskDecoder(nn.Module):
         self.transformer = transformer
         self.num_multimask_outputs = num_multimask_outputs
         self.iou_token = nn.Embedding(1, transformer_dim)
-        self.num_mask_tokens = num_multimask_outputs + 1
+        self.num_mask_tokens = num_multimask_outputs
         self.mask_tokens = nn.Embedding(self.num_mask_tokens, transformer_dim)
         # Progressive upsampling: 4 transposed-conv layers restore the
         # predictions to the full input resolution (paper Sec. 3.4).
@@ -805,12 +805,16 @@ VIT_CONFIGS = {
 def _load_from(sam, state_dict, image_size, vit_patch_size, encoder_global_attn_indexes):
     ega = encoder_global_attn_indexes
     sam_dict = sam.state_dict()
-    except_keys = ['mask_tokens', 'output_hypernetworks_mlps', 'iou_prediction_head']
+    except_keys = ('mask_tokens', 'output_hypernetworks_mlps',
+                   'iou_prediction_head')
+    excluded = {k for k in state_dict if any(e in k for e in except_keys)}
+    unexpected = sorted(k for k in state_dict
+                        if k not in excluded and k not in sam_dict)
+    if unexpected:
+        raise RuntimeError(
+            f'Unexpected SAM checkpoint keys: {unexpected}')
     new_state_dict = {k: v for k, v in state_dict.items()
-                      if k in sam_dict.keys()
-                      and except_keys[0] not in k
-                      and except_keys[1] not in k
-                      and except_keys[2] not in k}
+                      if k in sam_dict and k not in excluded}
     pos_embed = new_state_dict['image_encoder.pos_embed']
     token_size = int(image_size // vit_patch_size)
     if pos_embed.shape[1] != token_size:
@@ -823,7 +827,7 @@ def _load_from(sam, state_dict, image_size, vit_patch_size, encoder_global_attn_
         global_rel_pos_keys = []
         for rel_pos_key in rel_pos_keys:
             num = int(rel_pos_key.split('.')[2])
-            if num in encoder_global_attn_indexes:
+            if num in ega:
                 global_rel_pos_keys.append(rel_pos_key)
         for k in global_rel_pos_keys:
             rel_pos_params = new_state_dict[k]
@@ -832,8 +836,13 @@ def _load_from(sam, state_dict, image_size, vit_patch_size, encoder_global_attn_
             rel_pos_params = F.interpolate(rel_pos_params, (token_size * 2 - 1, w),
                                            mode='bilinear', align_corners=False)
             new_state_dict[k] = rel_pos_params[0, 0, ...]
+    mismatched = sorted(k for k, v in new_state_dict.items()
+                        if v.shape != sam_dict[k].shape)
+    if mismatched:
+        raise RuntimeError(
+            f'SAM checkpoint shape mismatches: {mismatched}')
     sam_dict.update(new_state_dict)
-    sam.load_state_dict(sam_dict)
+    sam.load_state_dict(sam_dict, strict=True)
 
 
 def _build_sam(image_size, num_classes, checkpoint=None, model_type='vit_b'):

@@ -8,17 +8,12 @@ import numpy as np
 from utils.env import get_physical_gpu_index
 
 try:
-    from torchmetrics.functional.image import structural_similarity_index_measure as ssim_fn
-except ImportError:
-    ssim_fn = None
-
-try:
     from medpy.metric.binary import hd95 as medpy_hd95
 except ImportError:
     medpy_hd95 = None
 
 # Optional global suffix appended by DG.sota.run_sota, e.g.
-# '_yolov8x_seed42'.  Empty during normal per-method runs.
+# '_manual_seed42'.  Empty during normal per-method runs.
 RESULT_SUFFIX = ''
 
 # Results file written by save_results() when no explicit path is passed.
@@ -72,35 +67,20 @@ def metric_dice_iou_prec_rec_hd95(y_pred, y_true, with_hd95=True, threshold=0.5,
     return {"dice": dice_mean, "iou": iou_mean, "precision": prec_mean, "recall": rec_mean, "hd95": hd95_mean}
 
 def loss_dice(y_pred, y_true, eps=1e-7):
-    intersection = (y_pred * y_true).sum(dim=(2, 3))
-    y_pred_sum = y_pred.sum(dim=(2, 3))
-    y_true_sum = y_true.sum(dim=(2, 3))
+    """Soft Dice loss on logits (sigmoid applied internally)."""
+    probs = torch.sigmoid(y_pred.float())
+    true = y_true.float()
+    intersection = (probs * true).sum(dim=(2, 3))
+    y_pred_sum = probs.sum(dim=(2, 3))
+    y_true_sum = true.sum(dim=(2, 3))
     dice = (2.0 * intersection + eps) / (y_pred_sum + y_true_sum + eps)
     return (1.0 - dice).mean(dim=1).mean(dim=0)
 
-def loss_iou(y_pred, y_true, eps=1e-7):
-    intersection = (y_pred * y_true).sum(dim=(2, 3))
-    union = y_pred.sum(dim=(2, 3)) + y_true.sum(dim=(2, 3)) - intersection
-    iou = (intersection + eps) / (union + eps)
-    return (1.0 - iou).mean(dim=1).mean(dim=0)
-
-def loss_ce(y_pred, y_true, eps=1e-7):
-    C = y_pred.shape[1]
-    if C == 1:
-        return F.binary_cross_entropy(y_pred, y_true, reduction='none').mean(dim=(2, 3)).mean(dim=1).mean(dim=0)
-    else:
-        return -(y_true * torch.log(y_pred + eps)).mean(dim=(2, 3)).mean(dim=1).mean(dim=0)
-
-def loss_ssim(y_pred, y_true):
-    B, C, H, W = y_pred.shape
-    y_pred_flat = y_pred.reshape(B * C, 1, H, W)
-    y_true_flat = y_true.reshape(B * C, 1, H, W)
-    ssim_val = ssim_fn(y_pred_flat, y_true_flat, data_range=1.0, reduction='none')
-    ssim_val = ssim_val.view(B, C)
-    return (1.0 - ssim_val).mean(dim=1).mean(dim=0)
-
-def loss_mse(y_pred, y_true):
-    return F.mse_loss(y_pred, y_true, reduction='none').mean(dim=(2, 3)).mean(dim=1).mean(dim=0)
+def loss_bce(y_pred, y_true):
+    """Binary cross entropy with logits (single-channel binary mask)."""
+    return F.binary_cross_entropy_with_logits(
+        y_pred.float(), y_true.float(), reduction='none'
+    ).mean(dim=(2, 3)).mean(dim=1).mean(dim=0)
 
 
 def _to_plain_float(v):

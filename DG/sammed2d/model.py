@@ -753,11 +753,6 @@ def build_sammed2d(checkpoint=None, model_type='vit_b', image_size=256,
         with open(checkpoint, 'rb') as f:
             raw = torch.load(f, map_location='cpu', weights_only=False)
         sd = raw['model'] if isinstance(raw, dict) and 'model' in raw else raw
-        missing, unexpected = model.load_state_dict(sd, strict=False)
-        print(f'SAM-Med2D: loaded {checkpoint}; '
-              f'missing={len(missing)} unexpected={len(unexpected)}')
-        if missing:
-            print('  missing:', missing)
-        if unexpected:
-            print('  unexpected:', unexpected)
+        model.load_state_dict(sd, strict=True)
+        print(f'SAM-Med2D: loaded {checkpoint}')
     return model

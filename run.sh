@@ -17,7 +17,7 @@
 #
 # Defaults:
 #   SEEDS=0, DEVICES=cuda:2, COMBOS=ovarian,breast,thyroid,
-#   EPOCHS=50, PATIENCE=5, PROMPT_METHOD=gt
+#   EPOCHS=50, PATIENCE=5
 #
 # Each (study, seed) runs DG.sam_novel3.main_h and writes:
 #   logs_results/results_sam_novel3_<study>_seed<seed>.json
@@ -67,7 +67,6 @@ SEEDS_LIST="${SEEDS_CSV//,/ }"
 COMBOS="${COMBOS:-ovarian,breast,thyroid}"
 EPOCHS="${EPOCHS:-50}"
 PATIENCE="${PATIENCE:-5}"
-PROMPT_METHOD="${PROMPT_METHOD:-gt}"
 
 read -r -a SEED_ARR <<< "$SEEDS_LIST"
 read -r -a DEVICE_ARR <<< "$DEVICES_LIST"
@@ -88,7 +87,6 @@ fi
 
 export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
 export REPO
-export PROMPT_METHOD
 export SAM_NOVEL3_STAGES="$STAGES"
 export SAM_NOVEL3_STUDY="$(echo $STAGES | awk '{print $1}')"
 export SAM_NOVEL3_EPOCHS="$EPOCHS"
@@ -138,7 +136,7 @@ echo "mapping : $MAPPING"
 echo "combos  : $COMBOS"
 echo "seeds   : $SEEDS_CSV"
 echo "epochs  : $EPOCHS | patience: $PATIENCE"
-echo "prompt  : $PROMPT_METHOD (multi-box GT)"
+echo "prompt  : multi-box GT"
 for study in $STAGES; do
     echo "  stage $study -> results: $OUT_DIR/results_sam_novel3_${study}_seed<seed>.json | log: $OUT_DIR/log_sam_novel3_${study}_seed<seed>.txt"
 done
@@ -154,7 +152,6 @@ cd "$REPO"
 unset CUDA_VISIBLE_DEVICES
 export PYTORCH_CUDA_ALLOC_CONF="$PYTORCH_CUDA_ALLOC_CONF"
 export PYTHONWARNINGS=ignore
-export PROMPT_METHOD="$PROMPT_METHOD"
 
 read -r -a SEED_ARR <<< "$SEEDS_LIST"
 read -r -a DEVICE_ARR <<< "$DEVICES_LIST"
@@ -170,7 +167,6 @@ for study in $SAM_NOVEL3_STAGES; do
             SEED="$seed" \
             PYTHONHASHSEED="$seed" \
             CUDA_DEVICE="$dev" \
-            PROMPT_METHOD="$PROMPT_METHOD" \
             SAM_NOVEL3_STUDY="$study" \
             SAM_NOVEL3_COMBOS="$COMBOS" \
             SAM_NOVEL3_EPOCHS="$SAM_NOVEL3_EPOCHS" \

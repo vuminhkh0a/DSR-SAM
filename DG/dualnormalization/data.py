@@ -1,13 +1,14 @@
 import torch
 from torch.utils.data import Dataset
-from utils.data import get_datasets, _make_loader
+from utils.data import get_paths, _make_loader
 from utils.data_io import load_image, load_mask, img_to_tensor, mask_to_tensor
 from utils.style_aug import nonlinear_transformation_multi_channel
 
 
-def _read_image_mask(image_path, mask_path, image_size, apply_style_aug=False, style_aug_prob=0.5):
+def _read_image_mask(image_path, mask_path, image_size, apply_style_aug=False,
+                     style_aug_prob=0.5, dataset=None):
     img = load_image(image_path, image_size)
-    mask = load_mask(mask_path, image_size)
+    mask = load_mask(mask_path, image_size, dataset=dataset)
     if apply_style_aug:
         img = nonlinear_transformation_multi_channel(img, prob=style_aug_prob)
     return img_to_tensor(img), mask_to_tensor(mask)
@@ -19,10 +20,12 @@ def _read_image_mask(image_path, mask_path, image_size, apply_style_aug=False, s
 
 class _SingleSourceCombinedDataset(Dataset):
     def __init__(self, source_name, image_size, limit=None):
-        train_ds, valid_ds, _ = get_datasets(name=source_name, image_size=image_size, transform=None)
-        self.images = train_ds.images + valid_ds.images
-        self.masks = train_ds.masks + valid_ds.masks
+        train_images, train_masks = get_paths(source_name, 'train')
+        valid_images, valid_masks = get_paths(source_name, 'val')
+        self.images = train_images + valid_images
+        self.masks = train_masks + valid_masks
         self.image_size = image_size
+        self.name = source_name
         if limit is not None:
             self.images = self.images[:limit]
             self.masks = self.masks[:limit]
@@ -32,7 +35,7 @@ class _SingleSourceCombinedDataset(Dataset):
 
     def __getitem__(self, i):
         img = load_image(self.images[i], self.image_size)
-        mask = load_mask(self.masks[i], self.image_size)
+        mask = load_mask(self.masks[i], self.image_size, dataset=self.name)
 
         mask_t = mask_to_tensor(mask)
 
@@ -67,10 +70,12 @@ class _SourceDomainDataset(Dataset):
         self.domain_id = domain_id
         self.apply_style_aug = apply_style_aug
         self.style_aug_prob = style_aug_prob
+        self.name = source_name
 
-        train_ds, valid_ds, _ = get_datasets(name=source_name, image_size=image_size, transform=None)
-        self.images = train_ds.images + valid_ds.images
-        self.masks = train_ds.masks + valid_ds.masks
+        train_images, train_masks = get_paths(source_name, 'train')
+        valid_images, valid_masks = get_paths(source_name, 'val')
+        self.images = train_images + valid_images
+        self.masks = train_masks + valid_masks
 
         if limit is not None:
             self.images = self.images[:limit]
@@ -82,7 +87,8 @@ class _SourceDomainDataset(Dataset):
     def __getitem__(self, i):
         image_t, mask_t = _read_image_mask(
             self.images[i], self.masks[i], self.image_size,
-            apply_style_aug=self.apply_style_aug, style_aug_prob=self.style_aug_prob,
+            apply_style_aug=self.apply_style_aug,
+            style_aug_prob=self.style_aug_prob, dataset=self.name,
         )
         domain_label = torch.tensor(self.domain_id, dtype=torch.long)
         return image_t, mask_t, domain_label
@@ -112,9 +118,10 @@ class _MultiSourceDataset(Dataset):
         self.samples = []
 
         for domain_id, name in enumerate(source_names):
-            train_ds, valid_ds, _ = get_datasets(name=name, image_size=image_size, transform=None)
-            imgs = train_ds.images + valid_ds.images
-            masks_l = train_ds.masks + valid_ds.masks
+            train_images, train_masks = get_paths(name, 'train')
+            valid_images, valid_masks = get_paths(name, 'val')
+            imgs = train_images + valid_images
+            masks_l = train_masks + valid_masks
 
             if limit is not None:
                 imgs = imgs[:limit]
@@ -136,6 +143,7 @@ class _MultiSourceDataset(Dataset):
         image_t, mask_t = _read_image_mask(
             s['img_path'], s['gt_path'], self.image_size,
             apply_style_aug=self.apply_style_aug, style_aug_prob=0.5,
+            dataset=s['domain_name'],
         )
         domain_label = torch.tensor(s['domain_id'], dtype=torch.long)
         return image_t, mask_t, domain_label
@@ -155,6 +163,7 @@ class _MultiSourceDatasetSubset(Dataset):
         image_t, mask_t = _read_image_mask(
             s['img_path'], s['gt_path'], self.image_size,
             apply_style_aug=self.apply_style_aug, style_aug_prob=0.5,
+            dataset=s['domain_name'],
         )
         domain_label = torch.tensor(s['domain_id'], dtype=torch.long)
         return image_t, mask_t, domain_label
@@ -205,30 +214,30 @@ def get_source_loaders(source_names, image_size, batch_size, num_workers, pin_me
 
 class _SourceValDataset(Dataset):
     def __init__(self, source_name, image_size):
-        _, valid_ds, _ = get_datasets(name=source_name, image_size=image_size, transform=None)
-        self.images = valid_ds.images
-        self.masks = valid_ds.masks
+        self.images, self.masks = get_paths(source_name, 'val')
         self.image_size = image_size
+        self.name = source_name
 
     def __len__(self):
         return len(self.images)
 
     def __getitem__(self, i):
-        return _read_image_mask(self.images[i], self.masks[i], self.image_size)
+        return _read_image_mask(self.images[i], self.masks[i], self.image_size,
+                                dataset=self.name)
 
 
 class _TargetDataset(Dataset):
     def __init__(self, target_name, image_size=256, split='test'):
         self.image_size = image_size
-        _, _, test_ds = get_datasets(name=target_name, image_size=image_size, transform=None)
-        self.images = test_ds.images
-        self.masks = test_ds.masks
+        self.images, self.masks = get_paths(target_name, split)
+        self.name = target_name
 
     def __len__(self):
         return len(self.images)
 
     def __getitem__(self, i):
-        return _read_image_mask(self.images[i], self.masks[i], self.image_size)
+        return _read_image_mask(self.images[i], self.masks[i], self.image_size,
+                                dataset=self.name)
 
 
 def get_source_val_loader(source_name, image_size, batch_size, num_workers, pin_memory):

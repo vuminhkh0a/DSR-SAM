@@ -25,16 +25,19 @@ SCALE = 4           # 512 // 128
 
 
 class _ImageMaskDataset(Dataset):
-    def __init__(self, images, masks, image_size):
+    def __init__(self, images, masks, image_size, dataset_name=None):
         self.images = images
         self.masks = masks
         self.image_size = image_size
+        self.dataset_name = dataset_name
 
     def __len__(self):
         return len(self.images)
 
     def __getitem__(self, i):
-        image, mask = read_image_mask(self.images[i], self.masks[i], self.image_size)
+        image, mask = read_image_mask(self.images[i], self.masks[i],
+                                      self.image_size,
+                                      dataset=self.dataset_name)
         image = preprocess_image(image)
         return image, mask
 
@@ -59,7 +62,8 @@ def filter_mask_largest_component(bin_mask):
 
 @torch.no_grad()
 def generate_bboxes(model, images, masks, ids, save_dir, image_size=512,
-                    thresh=0.75, batch_size=8, num_workers=4, device='cpu'):
+                    thresh=0.75, batch_size=8, num_workers=4, device='cpu',
+                    dataset_name=None):
     """Run the segmentation backbone over a split and save the refined
     bounding boxes (one .npy per image id). Idempotent per file: only the
     ids whose box file is missing are processed (train/val of the same
@@ -74,7 +78,8 @@ def generate_bboxes(model, images, masks, ids, save_dir, image_size=512,
     imgs = [t[0] for t in todo]
     mks = [t[1] for t in todo]
     ids_todo = [t[2] for t in todo]
-    dataset = _ImageMaskDataset(imgs, mks, image_size)
+    dataset = _ImageMaskDataset(imgs, mks, image_size,
+                                dataset_name=dataset_name)
 
     def _numpy_collate(batch):
         # Keep worker outputs as plain numpy arrays; pickling torch tensors
@@ -111,6 +116,7 @@ def ensure_bboxes(model, dataset_name, split, save_dir, image_size=512,
     """Generate refined boxes for a split if they do not exist yet."""
     from DG.sammed.data import get_resnet_dataset
     imgs, masks, ids = get_resnet_dataset(dataset_name, image_size, split)
-    return generate_bboxes(model, imgs, masks, ids, save_dir, image_size=image_size,
-                           thresh=thresh, batch_size=batch_size,
-                           num_workers=num_workers, device=device)
+    return generate_bboxes(model, imgs, masks, ids, save_dir,
+                           image_size=image_size, thresh=thresh,
+                           batch_size=batch_size, num_workers=num_workers,
+                           device=device, dataset_name=dataset_name)

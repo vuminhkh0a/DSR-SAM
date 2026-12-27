@@ -18,19 +18,19 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from utils.metrics import loss_ce, loss_dice, metric_dice_iou_prec_rec_hd95
+from utils.metrics import loss_bce, loss_dice, metric_dice_iou_prec_rec_hd95
 from utils.checkpoint import save_trainable
 
 
 def dicece_loss(y_pred, y_true, smooth=1e-5):
     """MONAI DiceCELoss(sigmoid=True, squared_pred=True, reduction='mean') reimplementation."""
-    p = torch.sigmoid(y_pred)
-    p2, t2 = p ** 2, y_true ** 2
+    p = torch.sigmoid(y_pred.float())
+    p2, t2 = p ** 2, y_true.float() ** 2
     dims = (2, 3)
     intersection = (p2 * t2).sum(dims)
     denominator = p2.sum(dims) + t2.sum(dims)
     dice = 1.0 - (2.0 * intersection + smooth) / (denominator + smooth)
-    ce = F.binary_cross_entropy_with_logits(y_pred, y_true, reduction='mean')
+    ce = loss_bce(y_pred, y_true)
     return dice.mean() + ce
 
 
@@ -114,8 +114,7 @@ def validate_epoch(model, loader, device):
                 multimask_output=False,
             )
 
-            probs = torch.sigmoid(mask_pred)
-            val_epoch_loss += (0.5 * F.binary_cross_entropy(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
+            val_epoch_loss += (0.5 * loss_bce(mask_pred, masks) + 0.5 * loss_dice(mask_pred, masks)).item()
 
 
     n = len(loader)

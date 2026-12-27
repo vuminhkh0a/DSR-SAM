@@ -18,7 +18,7 @@ import torch.nn.functional as F
 import torch.nn as nn
 import torch.optim as optim
 
-from utils.metrics import loss_ce, loss_dice, metric_dice_iou_prec_rec_hd95
+from utils.metrics import loss_bce, loss_dice, metric_dice_iou_prec_rec_hd95
 from DG.maxstyle.model import make_style_modules
 
 
@@ -29,7 +29,7 @@ def format_duration(seconds):
 
 
 def seg_bce(logits, masks):
-    return nn.BCEWithLogitsLoss()(logits, masks)
+    return loss_bce(logits, masks)
 
 
 def set_net_grad(model, requires_grad):
@@ -104,10 +104,9 @@ def validate_epoch(model, loader, device):
         images = images.to(device, non_blocking=True)
         masks = masks.to(device, non_blocking=True)
 
-        logits = model(images)
-        probs = torch.sigmoid(logits.float())
+        logits = model(images).float()
 
-        running_loss += (0.5 * F.binary_cross_entropy(probs, masks) + 0.5 * loss_dice(probs, masks)).item()
+        running_loss += (0.5 * loss_bce(logits, masks) + 0.5 * loss_dice(logits, masks)).item()
 
     n = max(len(loader), 1)
     return (running_loss / n, running_dice / n * 100, running_iou / n * 100,

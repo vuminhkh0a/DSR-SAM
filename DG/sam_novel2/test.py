@@ -58,14 +58,12 @@ def save_results_exact(name, results_dict, file_path):
 def test_sam_novel2_on_target(model, target_name, device, image_size, batch_size,
                               num_workers, pin_memory, source_name,
                               write_results=False,
-                              weight_tag='best', prompt_method='gt',
-                              yolo_size='m', model_tag='sam_novel2',
+                              weight_tag='best', model_tag='sam_novel2',
                               results_file=None, result_name=None):
     model.eval()
     loader = get_sam_novel2_target_loader(
         target_name, image_size, batch_size, num_workers, pin_memory,
-        split='test', prompt_method=prompt_method, yolo_size=yolo_size,
-        source_name=source_name)
+        split='test')
 
     running_dice = 0.0
     running_iou = 0.0

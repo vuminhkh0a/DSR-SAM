@@ -826,10 +826,15 @@ def build_desam(checkpoint=None, model_type='vit_b'):
         with open(checkpoint, 'rb') as f:
             state_dict = torch.load(f, map_location='cpu')
         model_dict = model.state_dict()
+        unexpected = sorted(k for k in state_dict
+                            if k not in model_dict and 'pimm' not in k)
+        if unexpected:
+            raise RuntimeError(
+                f'Unexpected SAM checkpoint keys: {unexpected}')
         pretrained_dict = {k: v for k, v in state_dict.items()
                            if k in model_dict and 'pimm' not in k}
         model_dict.update(pretrained_dict)
-        model.load_state_dict(model_dict)
+        model.load_state_dict(model_dict, strict=True)
 
     return model
 

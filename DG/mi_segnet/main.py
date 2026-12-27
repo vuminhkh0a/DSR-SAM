@@ -18,7 +18,7 @@ from utils.seed import set_seed
 from utils.env import get_device
 from DG.mi_segnet.model import SegEncoder, SegDecoder, ReconEncoder, ReconDecoder, Mine_Conv
 from DG.mi_segnet.data import get_source_loader
-from utils.data import get_source_val_loader, get_target_loader
+from utils.data import get_loaders
 from DG.mi_segnet.train import train_mi_segnet, validate_epoch
 from DG.mi_segnet.test import test_mi_segnet_on_target
 from utils.sequential_training import SequentialDomainRunner, cleanup_resources
@@ -60,12 +60,13 @@ def run_single_source(src, targets, cfg, runner):
             )
             runner.register_loaders(train_loader)
 
-            val_loader = get_source_val_loader(
-                source_name=src,
+            val_loader = get_loaders(
+                src, 'val',
                 image_size=domain_cfg['image_size'],
                 batch_size=domain_cfg['batch_size'],
                 num_workers=domain_cfg['num_workers'],
                 pin_memory=domain_cfg['pin_memory'],
+                shuffle=False,
             )
             runner.register_loaders(val_loader)
 
@@ -136,12 +137,13 @@ def run_single_source(src, targets, cfg, runner):
 
             print(f'\nSOURCE VALIDATION')
             print(f'Source: {src}')
-            val_loader_2 = get_source_val_loader(
-                source_name=src,
+            val_loader_2 = get_loaders(
+                src, 'val',
                 image_size=domain_cfg['image_size'],
                 batch_size=domain_cfg['batch_size'],
                 num_workers=domain_cfg['num_workers'],
                 pin_memory=domain_cfg['pin_memory'],
+                shuffle=False,
             )
             runner.register_loaders(val_loader_2)
             validate_epoch(seg_encoder, seg_decoder, val_loader_2, domain_cfg['device'])
@@ -167,13 +169,13 @@ def run_single_source(src, targets, cfg, runner):
             print(f'\nLoaded checkpoint: {best_path}')
 
         for tgt in targets:
-            target_loader = get_target_loader(
-                target_name=tgt,
+            target_loader = get_loaders(
+                tgt, 'test',
                 image_size=domain_cfg['image_size'],
                 batch_size=domain_cfg['batch_size'],
                 num_workers=domain_cfg['num_workers'],
                 pin_memory=domain_cfg['pin_memory'],
-                split='test',
+                shuffle=False,
             )
             runner.register_loaders(target_loader)
 

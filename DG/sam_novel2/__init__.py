@@ -19,7 +19,7 @@ FA:
     of ViT block i is augmented with ``a_i``.
 
 Loss:
-    L_total = L_sup = CE + Dice on sigmoid predictions.
+    L_total = L_sup = BCEWithLogits + Dice on logits.
 
 Entry points:
     DG/sam_novel2/main.py        -> full ``fa_moe`` model

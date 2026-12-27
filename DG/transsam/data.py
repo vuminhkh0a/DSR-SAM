@@ -20,7 +20,7 @@ import torchvision.transforms.functional as TF
 from torchvision import transforms
 from torch.utils.data import Dataset
 
-from utils.data import _make_loader, get_datasets
+from utils.data import _make_loader, get_paths
 from utils.data_io import read_image_mask
 
 _IMG_AUG = transforms.Compose([
@@ -52,29 +52,27 @@ def _transsam_augment(image, mask):
 class TranssamDataset(Dataset):
     """Single-source dataset, returns (image [3,H,W], mask [1,H,W])."""
 
-    def __init__(self, images, masks, image_size=256, augment=False):
+    def __init__(self, images, masks, image_size=256, augment=False,
+                 name=None):
         self.images = images
         self.masks = masks
         self.image_size = image_size
         self.augment = augment
+        self.name = name
 
     def __len__(self):
         return len(self.images)
 
     def __getitem__(self, i):
         image, mask = read_image_mask(self.images[i], self.masks[i],
-                                      self.image_size)
+                                      self.image_size, dataset=self.name)
         if self.augment:
             image, mask = _transsam_augment(image, mask)
         return image, mask
 
 
 def _collect_split(name, image_size, split):
-    train_ds, valid_ds, test_ds = get_datasets(name=name,
-                                               image_size=image_size,
-                                               transform=None)
-    ds = {'train': train_ds, 'val': valid_ds, 'test': test_ds}[split]
-    return ds.images, ds.masks
+    return get_paths(name, split)
 
 
 def get_transsam_loaders(source_name, image_size, batch_size, num_workers,
@@ -87,11 +85,12 @@ def get_transsam_loaders(source_name, image_size, batch_size, num_workers,
 
     train_loader = _make_loader(
         TranssamDataset(train_imgs, train_masks, image_size=image_size,
-                        augment=True),
+                        augment=True, name=source_name),
         batch_size, shuffle=True, num_workers=num_workers,
         pin_memory=pin_memory, drop_last=True)
     val_loader = _make_loader(
-        TranssamDataset(val_imgs, val_masks, image_size=image_size),
+        TranssamDataset(val_imgs, val_masks, image_size=image_size,
+                        name=source_name),
         batch_size, shuffle=False, num_workers=num_workers,
         pin_memory=pin_memory)
     return train_loader, val_loader
@@ -101,6 +100,7 @@ def get_transsam_target_loader(target_name, image_size, batch_size,
                                num_workers, pin_memory, split='test'):
     """Target loader (split='test' by default)."""
     imgs, masks = _collect_split(target_name, image_size, split)
-    dataset = TranssamDataset(imgs, masks, image_size=image_size)
+    dataset = TranssamDataset(imgs, masks, image_size=image_size,
+                              name=target_name)
     return _make_loader(dataset, batch_size=batch_size, shuffle=False,
                         num_workers=num_workers, pin_memory=pin_memory)

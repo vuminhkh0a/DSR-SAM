@@ -3,7 +3,7 @@ import sys
 import time
 import torch
 import torch.nn.functional as F
-from utils.eval import evaluate
+from utils.metrics import loss_bce, loss_dice
 from DG.mi_segnet.model import MiSegNetModel
 
 
@@ -41,7 +41,8 @@ class MISegNetTrainer:
     def _normalize(self, x):
         return (x - 0.5) / 0.5
 
-    def _dice_loss(self, preds, labels):
+    def _dice_loss(self, logits, labels):
+        preds = torch.sigmoid(logits)
         smooth = 2
         idx = (2.0 * (preds * labels).sum() + smooth) / (preds.sum() + labels.sum() + smooth)
         return 1.0 - idx
@@ -56,9 +57,9 @@ class MISegNetTrainer:
         preds_1 = self.seg_decoder(z_a_1)
         preds_2 = self.seg_decoder(z_a_2)
 
-        bce_1 = F.binary_cross_entropy(preds_1, label_1, reduction='mean')
+        bce_1 = loss_bce(preds_1, label_1)
         dice_1 = self._dice_loss(preds_1, label_1)
-        bce_2 = F.binary_cross_entropy(preds_2, label_2, reduction='mean')
+        bce_2 = loss_bce(preds_2, label_2)
         dice_2 = self._dice_loss(preds_2, label_2)
         loss_seg = bce_1 + dice_1 + bce_2 + dice_2
 
@@ -189,13 +190,18 @@ def format_duration(seconds):
 
 def validate_epoch(seg_encoder, seg_decoder, val_loader, device, domain_label=None):
     model = MiSegNetModel(seg_encoder, seg_decoder).to(device)
-    avg_loss, avg_dice, avg_iou, avg_prec, avg_rec, avg_hd95 = evaluate(
-        model=model, model_name='MI_SegNet', device=device,
-        loader=val_loader, with_loss=True, with_hd95=False,
-        print_results=False, write_results=False,
-        domain_label=domain_label, with_metrics=False,
-    )
-    return avg_loss, avg_dice, avg_iou, avg_prec, avg_rec, avg_hd95
+    model.eval()
+    running_loss = 0.0
+    with torch.no_grad():
+        for images, masks in val_loader:
+            images = images.to(device, non_blocking=True)
+            masks = masks.to(device, non_blocking=True)
+            preds = model(images)
+            loss = (0.5 * loss_bce(preds, masks)
+                    + 0.5 * loss_dice(preds, masks))
+            running_loss += loss.item()
+    avg_loss = running_loss / len(val_loader)
+    return avg_loss, 0.0, 0.0, 0.0, 0.0, 0.0
 
 
 def train_mi_segnet(seg_encoder, seg_decoder, rec_encoder, rec_decoder, mine,

@@ -2,7 +2,7 @@ import numpy as np
 import torch
 from torchvision.ops import batched_nms
 
-from utils.data import get_target_loader
+from utils.data import get_loaders
 from utils.metrics import metric_dice_iou_prec_rec_hd95, save_results
 
 
@@ -138,7 +138,9 @@ def test_desam(model, source_name, target_name, device, image_size=256, batch_si
                num_workers=4, pin_memory=True, grid=9, iou_thresh=0.5, write_results=True,
                print_results=True, model_type='vit_b', weight_tag='best'):
     model.eval()
-    test_loader = get_target_loader(target_name, image_size, batch_size, num_workers, pin_memory)
+    test_loader = get_loaders(
+        target_name, 'test', image_size=image_size, batch_size=batch_size,
+        num_workers=num_workers, pin_memory=pin_memory, shuffle=False)
 
     running_dice = 0.0
     running_iou = 0.0
