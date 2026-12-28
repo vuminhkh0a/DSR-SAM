@@ -6,15 +6,21 @@ Baseline:
     encoder is trainable by default (like the mask decoder).
 
 MBPFMoE:
-    One multi-band-pass filter mixture-of-experts branch at the beginning.
-    Each of N_band radial rings filters the image FFT using:
+    One multi-band-pass filter branch at the beginning.  Each of N_band radial
+    rings filters the image FFT using:
     FFT -> fftshift -> shifted mask -> ifftshift -> iFFT(real).
     The resulting 3-channel band-pass image is patch-embedded with a per-band
     conv + positional embedding, spatially averaged (GAP) to one 768-d band
-    token, and the N_band tokens feed a Shazeer noisy top-K MoE with N_expert
-    independent MLP experts (no bias on W_g/W_noise, softplus noise scale with
-    no 1e-2, training-only noise, L_imp/L_load balance losses).  A bias-free
-    linear mixes the N_band MoE outputs back to the 16x16 spatial token grid.
+    token, giving N_band tokens per sample.  All tokens of the batch
+    (n = batch_size * N_band) feed Expert-Choice MoE (Zhou et al., 2022,
+    arXiv:2202.09368): S = Softmax(X W_g) with a bias-free router, then each
+    of E experts selects its top-k tokens over the batch with
+    k = round(n * c / E) (capacity factor c) and combines them using S.
+    Experts are bias-free 768 -> s*768 -> 768 GELU MLPs (s = 4 default);
+    weights use the official TruncatedNormal(stddev=0.02) initialization.
+    There is no routing noise and no auxiliary load-balancing loss.  Tokens
+    selected by no expert get zero output.  A bias-free linear mixes the
+    (N_band, 768) MoE output back to the 16x16 spatial token grid.
     Train-only band-wise amplitude mixing uses a partner image.
 
 FA:
@@ -35,7 +41,7 @@ Two-way attention (``use_two_way_fusion=True``):
 
 Loss:
     L_sup   = BCEWithLogits + Dice on logits
-    L_total = L_sup + L_imp + L_load (MoE balance losses, train only)
+    L_total = L_sup (no MoE auxiliary losses with Expert-Choice routing)
 
 Entry points:
     DG/sam_novel3/main.py        -> full ``fa_moe_twa`` model

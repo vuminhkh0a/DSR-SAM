@@ -2,9 +2,9 @@
 
 Studies (``SAM_NOVEL3_STUDY``):
     ``hyper``    (default) stage 1: baseline ``hyper_sam_lora`` + 3 x 3 x 3
-                 modules-on cases over N_band x N_expert x k, all novel
-                 modules enabled, amplitude mixing on (one donor per sample)
-                 -> ``logs_results/results_sam_novel3_hyper_seed<seed>.json``
+                 modules-on cases over N_band x N_expert x capacity factor c,
+                 all novel modules enabled, amplitude mixing on (one donor per
+                 sample) -> ``logs_results/results_sam_novel3_hyper_seed<seed>.json``
                  and ``logs_results/sam_novel3_hyper_best.json``.
     ``ablation`` stage 2: 4 dependency-valid cases ``sam_lora`` /
                  ``mbpfmoe_only`` / ``mbpfmoe_fa`` / ``mbpfmoe_fa_twa``; the
@@ -16,7 +16,7 @@ Studies (``SAM_NOVEL3_STUDY``):
 Phase 1 (run)
     Spawn one process per seed on the configured device(s).  Each process runs
     its cases on all combos and sources, writing only its own log/results file
-    and overwriting one weight file per case/seed.
+    and overwriting one shared weight file per seed across all cases/sources.
 
 Phase 2 (select best)
     Aggregate OOD test Dice across the seeds and write the winning config to

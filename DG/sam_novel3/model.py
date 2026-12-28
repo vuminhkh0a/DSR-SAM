@@ -12,14 +12,20 @@ The baseline is the plain SAM ViT-B image encoder/decoder:
 
 New modules (all optional via config):
 
-  * MBPFMoE: one multi-band-pass filter mixture-of-experts branch at the
-    beginning.  Each of N_band radial rings filters the image FFT; the
-    filtered spectrum is inverted back to a real 3-channel image, patch
-    embedded with a per-band conv + pos embed, spatially averaged (GAP) to a
-    768-d band token, and the N_band tokens go through a Shazeer noisy top-K
-    MoE (N_expert MLP experts, train-only noise, L_imp/L_load balance
-    losses).  A bias-free linear maps the N_band MoE outputs back to the
-    spatial token grid (B, 16, 16, 768).
+  * MBPFMoE: one multi-band-pass filter branch at the beginning.  Each of
+    N_band radial rings filters the image FFT, followed by per-band patch
+    embedding + GAP to one 768-d band token.  The N_band tokens (per sample,
+    n = batch_size * N_band tokens per batch) are routed by Expert-Choice MoE
+    (Zhou et al., 2022, arXiv:2202.09368): a bias-free router W_g computes
+    S = Softmax(X W_g), then each expert selects its top-k tokens over the
+    batch (k = round(n * c / E), capacity factor c) and combines them with
+    the router probabilities.  Experts are bias-free 768 -> s*768 -> 768
+    GELU MLPs (s = 4 default), initialized with TruncatedNormal(stddev=0.02).
+    There is no routing noise and no auxiliary load-balancing loss because
+    expert choice guarantees balanced load by construction.  A bias-free
+    linear maps the (N_band, 768) MoE output back to the (16, 16, 768)
+    spatial token grid.  Train-only band-wise amplitude mixing uses a partner
+    image.
   * FA: 12 frequency adapters (LayerNorm -> 768/r -> GELU -> 768, no
     residual).  ``a_0 = FA_0(f_moe)``, ``a_i = FA_i(a_{i-1})``; by default
     (``use_two_way_fusion=False``) the output of ViT block i is augmented
@@ -311,7 +317,7 @@ class FrequencyAdapter(nn.Module):
 
 
 class MBPFMoE(nn.Module):
-    """Multi-band-pass filter mixture-of-experts (Shazeer-style MoE).
+    """Multi-band-pass filter with Expert-Choice MoE (Zhou et al., 2022).
 
     Band branch:
       image -> FFT -> N_band radial masks -> iFFT -> band images z_b
@@ -319,24 +325,17 @@ class MBPFMoE(nn.Module):
       GAP over spatial grid -> h_b in R^{B x C}
       stack bands -> X in R^{B x N_band x C}
 
-    MoE branch (Shazeer et al., arXiv:1701.06538) on the N_band band
-    descriptors per sample.  For every band token x:
-      a(x)     = W_g x                         (no bias)
-      sigma(x) = Softplus(W_noise x)           (no +1e-2)
-      H(x)     = a(x) + sigma(x) * eps,        eps ~ N(0, I) (train only)
-      keep top-k of H, G(x) = Softmax(keep_top_k(H(x)))
-      y(x)     = sum_e G_e(x) * E_e(x)
-    Each expert E_e keeps the existing 2-layer MLP architecture
-    (Linear(768, expert_hidden) -> GELU -> Linear(expert_hidden, 768)).
-    W_g and W_noise are zero-initialised as in the paper.
-
-    While training, the Shazeer expert-balancing losses are also returned
-    through ``aux``:
-      Importance_e = sum_x G_e(x)
-      Load_e       = sum_x Phi((a_e(x) - kth_excluding(H,k,e)) / sigma_e(x))
-      L_imp        = imp_weight  * CV(Importance)^2
-      L_load       = load_weight * CV(Load)^2
-    with CV(v) = std(v, unbiased=False) / (mean(v) + 1e-8).
+    Expert-Choice MoE (arXiv:2202.09368) on the flattened batch tokens
+    (n = B * N_band tokens of width C = 768):
+      S = Softmax(X W_g)                         (n x E, bias-free router)
+      G, I = TopK(S^T, k), P = Onehot(I)         (each expert picks k tokens)
+      k = round(n * c / E), c = capacity factor
+      expert e: 768 -> s*768 -> 768 GELU MLP (bias-free, s=4 default)
+      X_out[l, :] = sum_{e, j : I[e, j] = l} G[e, j] * E_e(X[l, :])
+    Tokens selected by no expert keep a zero output.  Weights are initialized
+    with TruncatedNormal(stddev=0.02) following the TensorFlow reference
+    implementation.  There is no router noise and no auxiliary load-balancing
+    loss; expert choice is load-balanced by construction.
 
     Spatial projection: the MoE output Y in R^{B x N_band x C} is mapped by
     a band-mixing linear layer W_out in R^{grid^2 x N_band} (no bias, shared
@@ -352,17 +351,15 @@ class MBPFMoE(nn.Module):
     """
 
     def __init__(self, image_size: int = 256, in_chans: int = 3,
-                 num_bands: int = 24, num_experts: int = 4, top_k: int = 3,
+                 num_bands: int = 24, num_experts: int = 4,
+                 capacity_factor: float = 2.0,
                  filter_type: str = 'gaussian', filter_mode: str = 'select',
                  patch_size: int = 16, out_channels: int = 768,
                  patch_shared: bool = False, pos_embed_shared: bool = False,
-                 expert_hidden: int = 1024,
+                 expert_mult: int = 4,
                  expert_activation: Type[nn.Module] = nn.GELU,
-                 noise_train_only: bool = True,
                  use_moe: bool = True, mix_amplitude: bool = True,
-                 multi_partner_image: bool = False,
-                 imp_weight: float = 0.1,
-                 load_weight: float = 0.1) -> None:
+                 multi_partner_image: bool = False) -> None:
         super().__init__()
         if num_bands < 1:
             raise ValueError(f'num_bands must be >= 1, got {num_bands}')
@@ -372,26 +369,26 @@ class MBPFMoE(nn.Module):
             raise ValueError('MBPFMoE requires use_moe=True: the GAP MoE and '
                              'the spatial linear projection are part of the '
                              'frequency branch')
-        if top_k < 1 or top_k > num_experts:
-            raise ValueError(f'top_k must be in [1, {num_experts}], got {top_k}')
-        if not noise_train_only:
-            raise ValueError('MBPFMoE noise is training-only')
+        if capacity_factor <= 0:
+            raise ValueError(
+                f'capacity_factor must be > 0, got {capacity_factor}')
+        if expert_mult < 1:
+            raise ValueError(f'expert_mult must be >= 1, got {expert_mult}')
 
         self.image_size = int(image_size)
         self.num_bands = int(num_bands)
         self.num_experts = int(num_experts)
-        self.top_k = int(top_k)
+        self.capacity_factor = float(capacity_factor)
+        self.expert_mult = int(expert_mult)
         self.fft_norm = _FFT_NORM
         self.patch_size = int(patch_size)
         self.out_channels = int(out_channels)
+        self.expert_hidden = self.out_channels * self.expert_mult
         self.patch_shared = bool(patch_shared)
         self.pos_embed_shared = bool(pos_embed_shared)
-        self.noise_train_only = True
         self.use_moe = True
         self.mix_amplitude = bool(mix_amplitude)
         self.multi_partner_image = bool(multi_partner_image)
-        self.imp_weight = float(imp_weight)
-        self.load_weight = float(load_weight)
 
         masks = build_band_masks(
             self.num_bands, self.image_size, filter_type, filter_mode,
@@ -425,19 +422,25 @@ class MBPFMoE(nn.Module):
         else:
             self.pos_embeds = nn.ParameterList([pos() for _ in range(self.num_bands)])
 
-        # Shazeer noisy top-k gates: no bias, zero-initialised.
+        # Expert-Choice router: bias-free W_g, official TF Models init
+        # (TruncatedNormal(stddev=2e-2)).
         self.gate = nn.Linear(self.out_channels, self.num_experts, bias=False)
-        self.noise_gate = nn.Linear(self.out_channels, self.num_experts, bias=False)
-        nn.init.zeros_(self.gate.weight)
-        nn.init.zeros_(self.noise_gate.weight)
+        nn.init.trunc_normal_(self.gate.weight, mean=0.0, std=0.02,
+                              a=-0.04, b=0.04)
 
+        # Bias-free experts: 768 -> s*768 -> 768 with GELU (paper Eq. 3).
         self.experts = nn.ModuleList([
             nn.Sequential(
-                nn.Linear(self.out_channels, expert_hidden),
+                nn.Linear(self.out_channels, self.expert_hidden, bias=False),
                 expert_activation(),
-                nn.Linear(expert_hidden, self.out_channels),
+                nn.Linear(self.expert_hidden, self.out_channels, bias=False),
             ) for _ in range(self.num_experts)
         ])
+        for expert in self.experts:
+            for layer in expert:
+                if isinstance(layer, nn.Linear):
+                    nn.init.trunc_normal_(layer.weight, mean=0.0, std=0.02,
+                                          a=-0.04, b=0.04)
 
         # Band tokens -> spatial token grid (shared across channels).
         self.band_to_token = nn.Linear(
@@ -519,71 +522,40 @@ class MBPFMoE(nn.Module):
         z_all = torch.cat(mixed, dim=1)                            # (B,N,C,H,W)
         return [self._embed_patch(z_all[:, i], i) for i in range(num_bands)]
 
-    @staticmethod
-    def _cv(values: torch.Tensor) -> torch.Tensor:
-        mean = values.mean()
-        std = values.std(unbiased=False)
-        return std / (mean + 1e-8)
+    def _moe_forward(self, tokens: torch.Tensor) -> torch.Tensor:
+        """Expert-Choice MoE (Zhou et al., 2022, arXiv:2202.09368).
 
-    def _moe_forward(self, tokens: torch.Tensor):
-        """Shazeer noisy top-k MoE on ``tokens`` of shape (B, N_band, C)."""
+        ``tokens`` has shape (B, N_band, C).  All batch tokens are pooled:
+        n = B * N_band.  The bias-free router produces S = Softmax(X W_g)
+        (softmax over experts for each token).  Each expert then selects its
+        top-k tokens across the batch, k = round(n * c / E).  Selected tokens
+        are processed by that expert and accumulated with weight S; tokens
+        selected by no expert remain zero.  The output keeps the input shape
+        (B, N_band, C).  No auxiliary load-balancing loss is used.
+        """
         batch, num_bands, channels = tokens.shape
         flat = tokens.reshape(-1, channels)                # (B*N_band, C)
         num_tokens = flat.shape[0]
 
-        logits = self.gate(flat)                           # (M, N_expert)
-        noise_logits = self.noise_gate(flat)               # (M, N_expert)
-        sigma = F.softplus(noise_logits)                   # no +1e-2
+        k = int(round(
+            num_tokens * self.capacity_factor / self.num_experts))
+        k = max(1, min(num_tokens, k))
 
-        if self.training:
-            noisy_logits = logits + sigma * torch.randn_like(logits)
-        else:
-            noisy_logits = logits
+        # Token-to-expert probabilities: softmax over experts per token.
+        scores = torch.softmax(self.gate(flat), dim=-1)    # (n, E)
 
-        k = self.top_k
-        top_values, top_indices = torch.topk(noisy_logits, k, dim=-1)
-        top_weights = torch.softmax(top_values, dim=-1)
-        gate_weights = torch.zeros_like(noisy_logits)
-        gate_weights.scatter_(-1, top_indices, top_weights)
+        # Expert choice: each expert selects its top-k tokens over the batch.
+        gate_values, selected = torch.topk(
+            scores.transpose(0, 1), k=k, dim=-1)           # (E, k)
 
         out = torch.zeros_like(flat)
         for e in range(self.num_experts):
-            selected = (top_indices == e).any(dim=-1)      # (M,)
-            if not selected.any():
-                continue
-            expert_out = self.experts[e](flat[selected])
-            out[selected] = (out[selected]
-                             + gate_weights[selected, e].unsqueeze(-1)
-                             * expert_out)
+            token_idx = selected[e]                        # (k,)
+            expert_out = self.experts[e](flat[token_idx])  # (k, C)
+            weighted = gate_values[e].unsqueeze(-1) * expert_out
+            out.index_add_(0, token_idx, weighted)
 
-        aux = {}
-        if self.training:
-            importance = gate_weights.sum(dim=0)           # (N_expert,)
-            if k >= self.num_experts:
-                load_prob = torch.ones_like(noisy_logits)
-            else:
-                # kth_excluding(H, k, e): for each token and expert e, the
-                # k-th largest H among the other N_expert-1 experts.
-                eye = torch.eye(self.num_experts, device=flat.device,
-                                dtype=torch.bool).unsqueeze(0)
-                masked = noisy_logits.unsqueeze(1).expand(
-                    num_tokens, self.num_experts, self.num_experts
-                ).masked_fill(eye, float('-inf'))
-                kth_excl = torch.topk(masked, k, dim=-1).values[..., -1]
-                denom = sigma.clamp_min(1e-8)
-                load_prob = torch.special.ndtr(
-                    (logits - kth_excl) / denom)
-            load = load_prob.sum(dim=0)                    # (N_expert,)
-            cv_imp = self._cv(importance)
-            cv_load = self._cv(load)
-            aux = {
-                'moe_imp_loss': self.imp_weight * cv_imp ** 2,
-                'moe_load_loss': self.load_weight * cv_load ** 2,
-                'moe_importance_cv': cv_imp.detach(),
-                'moe_load_cv': cv_load.detach(),
-            }
-
-        return out.view(batch, num_bands, channels), aux
+        return out.view(batch, num_bands, channels)
 
     def forward(self, image: torch.Tensor,
                 partner: torch.Tensor = None):
@@ -610,14 +582,14 @@ class MBPFMoE(nn.Module):
         # stacked over bands -> (B, N_band, C).
         band_tokens = torch.stack(
             [e.mean(dim=(1, 2)) for e in embeddings], dim=1)
-        moe_out, aux = self._moe_forward(band_tokens)      # (B, N_band, C)
+        moe_out = self._moe_forward(band_tokens)           # (B, N_band, C)
 
         # Mix band tokens into the spatial token grid: y[b,p,c] =
         # sum_j W_out[p,j] * moe_out[b,j,c] -> (B, 256, 768) -> (B, 16, 16, 768).
         proj = self.band_to_token(moe_out.transpose(1, 2))      # (B, C, grid^2)
         proj = proj.transpose(1, 2).reshape(
             image.shape[0], self.grid, self.grid, self.out_channels)
-        return proj, aux
+        return proj
 
 
 # ============================================================
@@ -702,9 +674,8 @@ class ImageEncoderViT(nn.Module):
             x = x + self.pos_embed
 
         branch_out = None
-        aux = {}
         if self.mbpfmoe is not None:
-            branch_out, aux = self.mbpfmoe(image, partner)
+            branch_out = self.mbpfmoe(image, partner)
 
         if branch_out is not None and self.two_way is not None:
             a = branch_out
@@ -729,7 +700,7 @@ class ImageEncoderViT(nn.Module):
                 x = blk(x)
 
         x = self.neck(x.permute(0, 3, 1, 2))
-        return x, aux
+        return x
 
 
 class PositionEmbeddingRandom(nn.Module):
@@ -1248,7 +1219,7 @@ class Sam(nn.Module):
         partner = None
         if partner_image is not None:
             partner = self.preprocess(partner_image)
-        image_embeddings, aux = self.image_encoder(input_images, partner)
+        image_embeddings = self.image_encoder(input_images, partner)
         low_res_masks, iou_predictions = multi_box_sam_forward(
             image_embeddings=image_embeddings,
             image_pe=self.prompt_encoder.get_dense_pe(),
@@ -1261,7 +1232,6 @@ class Sam(nn.Module):
             'masks': masks,
             'iou_predictions': iou_predictions,
             'low_res_logits': low_res_masks,
-            'aux': aux,
         }
 
     def postprocess_masks(self, masks, input_size, original_size) -> torch.Tensor:
@@ -1360,13 +1330,12 @@ def _build_sam(image_size, num_classes, checkpoint=None,
                out_hw=256, use_fft_branch=False, use_fa=False,
                use_moe=False, fusion_mode='all', fa_rank=4,
                use_two_way_fusion=False,
-               moe_num_bands=24, moe_num_experts=4, moe_top_k=3,
+               moe_num_bands=24, moe_num_experts=4, moe_capacity_factor=2.0,
                moe_filter_type='gaussian', moe_filter_mode='select',
                moe_patch_size=16, moe_patch_out_channels=768,
                moe_patch_shared=False, moe_pos_embed_shared=False,
-               moe_expert_hidden=1024, moe_noise_train_only=True,
-               moe_mix_amplitude=True, moe_multi_partner_image=False,
-               moe_imp_weight=0.1, moe_load_weight=0.1):
+               moe_expert_mult=4,
+               moe_mix_amplitude=True, moe_multi_partner_image=False):
     # Fixed SAM ViT-B configuration.
     encoder_embed_dim = 768
     encoder_depth = 12
@@ -1388,14 +1357,13 @@ def _build_sam(image_size, num_classes, checkpoint=None,
     mbpfmoe_kwargs = dict(
         image_size=image_size, in_chans=3,
         num_bands=moe_num_bands, num_experts=moe_num_experts,
-        top_k=moe_top_k,
+        capacity_factor=moe_capacity_factor,
         filter_type=moe_filter_type, filter_mode=moe_filter_mode,
         patch_size=moe_patch_size, out_channels=moe_patch_out_channels,
         patch_shared=moe_patch_shared, pos_embed_shared=moe_pos_embed_shared,
-        expert_hidden=moe_expert_hidden, noise_train_only=moe_noise_train_only,
+        expert_mult=moe_expert_mult,
         mix_amplitude=moe_mix_amplitude, use_moe=use_moe,
         multi_partner_image=moe_multi_partner_image,
-        imp_weight=moe_imp_weight, load_weight=moe_load_weight,
     )
 
     sam = Sam(
@@ -1444,13 +1412,13 @@ def build_sam_novel3(checkpoint=None, image_size=256,
                      use_fft_branch=False, use_fa=False, use_moe=False,
                      fusion_mode='all', fa_rank=4,
                      use_two_way_fusion=False,
-                     moe_num_bands=24, moe_num_experts=4, moe_top_k=3,
+                     moe_num_bands=24, moe_num_experts=4,
+                     moe_capacity_factor=2.0,
                      moe_filter_type='gaussian', moe_filter_mode='select',
                      moe_patch_size=16, moe_patch_out_channels=768,
                      moe_patch_shared=False, moe_pos_embed_shared=False,
-                     moe_expert_hidden=1024, moe_noise_train_only=True,
+                     moe_expert_mult=4,
                      moe_mix_amplitude=True, moe_multi_partner_image=False,
-                     moe_imp_weight=0.1, moe_load_weight=0.1,
                      unfreeze_prompt_encoder=True):
     """Build the fixed SAM ViT-B + LoRA (rank 8) model with optional MBPFMoE/FA/TWA.
 
@@ -1468,18 +1436,16 @@ def build_sam_novel3(checkpoint=None, image_size=256,
         fusion_mode=fusion_mode, fa_rank=fa_rank,
         use_two_way_fusion=use_two_way_fusion,
         moe_num_bands=moe_num_bands,
-        moe_num_experts=moe_num_experts, moe_top_k=moe_top_k,
+        moe_num_experts=moe_num_experts,
+        moe_capacity_factor=moe_capacity_factor,
         moe_filter_type=moe_filter_type, moe_filter_mode=moe_filter_mode,
         moe_patch_size=moe_patch_size,
         moe_patch_out_channels=moe_patch_out_channels,
         moe_patch_shared=moe_patch_shared,
         moe_pos_embed_shared=moe_pos_embed_shared,
-        moe_expert_hidden=moe_expert_hidden,
-        moe_noise_train_only=moe_noise_train_only,
+        moe_expert_mult=moe_expert_mult,
         moe_mix_amplitude=moe_mix_amplitude,
         moe_multi_partner_image=moe_multi_partner_image,
-        moe_imp_weight=moe_imp_weight,
-        moe_load_weight=moe_load_weight,
     )
     return LoRA_Sam(sam, r=rank,
                     unfreeze_prompt_encoder=unfreeze_prompt_encoder)

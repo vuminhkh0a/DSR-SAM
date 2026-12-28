@@ -82,8 +82,9 @@ def get_sam_novel3_loaders(source_name, image_size, batch_size, num_workers,
                                 num_workers=num_workers, pin_memory=pin_memory,
                                 drop_last=True,
                                 collate_fn=collate_prompt_batch)
-    val_loader = _make_loader(val_dataset, batch_size, shuffle=False,
+    val_loader = _make_loader(val_dataset, batch_size, shuffle=True,
                               num_workers=num_workers, pin_memory=pin_memory,
+                              drop_last=True,
                               collate_fn=collate_prompt_batch)
     return train_loader, val_loader
 
@@ -96,5 +97,6 @@ def get_sam_novel3_target_loader(target_name, image_size, batch_size,
                                name=target_name)
     loader = _make_loader(dataset, batch_size=batch_size, shuffle=False,
                           num_workers=num_workers, pin_memory=pin_memory,
+                          drop_last=True,
                           collate_fn=collate_prompt_batch)
     return loader

@@ -2,16 +2,18 @@
 
 Studies:
     ``hyper``    : baseline ``hyper_sam_lora`` + 3 x 3 x 3 grid
-                   (N_band, N_expert, k) with all novel modules enabled and
-                   band amplitude mixing on (single donor per sample).
+                   (N_band, N_expert, capacity factor c) with all novel
+                   modules enabled and band amplitude mixing on (single donor
+                   per sample).  Tags are
+                   ``hyper_nb{N_band}_ne{N_expert}_c{c}``.
     ``ablation`` : 4 dependency-valid cases ``sam_lora``, ``mbpfmoe_only``,
                    ``mbpfmoe_fa``, ``mbpfmoe_fa_twa``; modules-on cases inherit
                    the best hyper MoE config from
                    ``<OUT_DIR>/sam_novel3_hyper_best.json``.
 
 By default the grid runs on all three dataset combos and all sources of each
-combo.  One log/results file is written per seed; one weight file per case/seed
-is overwritten after every source.
+combo.  One log/results file is written per seed; one shared weight file per
+seed is overwritten after every case/source.
 
 Usage (from y_DG/):
     SEED=0 python3 -u -m DG.sam_novel3.main_h

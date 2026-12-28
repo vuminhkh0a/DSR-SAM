@@ -2,8 +2,7 @@
 
 Loss:
     L_sup   = BCEWithLogits + Dice on logits
-    L_total = L_sup + L_imp + L_load (MBPFMoE balance losses, train only;
-              returned in outputs['aux'] while the model is in train mode)
+    L_total = L_sup (Expert-Choice MoE has no auxiliary load-balancing loss)
 """
 import os
 import sys
@@ -75,8 +74,6 @@ def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg):
     running_sup = 0.0
     running_ce = 0.0
     running_dice = 0.0
-    running_imp = 0.0
-    running_load = 0.0
     mix_amplitude = bool(cfg.get('moe_mix_amplitude', True))
     multi_partner = bool(cfg.get('moe_multi_partner_image', False))
 
@@ -96,14 +93,7 @@ def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg):
                         image_size=images.shape[-1], bbox_input=bbox,
                         partner_image=partner)
         loss_sup, loss_ce_, loss_dice_ = seg_loss(outputs['masks'], masks)
-        aux = outputs.get('aux') or {}
-        loss_imp = aux.get('moe_imp_loss')
-        loss_load = aux.get('moe_load_loss')
         loss = loss_sup
-        if loss_imp is not None:
-            loss = loss + loss_imp
-        if loss_load is not None:
-            loss = loss + loss_load
 
         if not torch.isfinite(loss):
             print(f'  [warn] non-finite loss ({loss.item()}); skipping batch')
@@ -117,14 +107,10 @@ def train_one_epoch(model, loader, device, optimizer, seg_loss, cfg):
         running_sup += loss_sup.item()
         running_ce += loss_ce_.item()
         running_dice += loss_dice_.item()
-        running_imp += (loss_imp.detach().item()
-                        if loss_imp is not None else 0.0)
-        running_load += (loss_load.detach().item()
-                         if loss_load is not None else 0.0)
 
     n = max(len(loader), 1)
     return (running_total / n, running_sup / n, running_ce / n,
-            running_dice / n, running_imp / n, running_load / n)
+            running_dice / n)
 
 
 @torch.no_grad()
@@ -176,8 +162,7 @@ def train_sam_novel3(model, train_loader, val_loader, device, cfg):
         print(f'Epoch [{epoch}/{n_epochs}]')
         sys.stdout.flush()
 
-        (train_total, train_sup, train_ce, train_dice,
-         train_imp, train_load) = train_one_epoch(
+        (train_total, train_sup, train_ce, train_dice) = train_one_epoch(
             model, train_loader, device, optimizer, seg_loss, cfg)
         val_total, val_sup = validate_epoch(model, val_loader, device)
 
@@ -200,8 +185,7 @@ def train_sam_novel3(model, train_loader, val_loader, device, cfg):
 
         print(f'  Train Loss: {train_total:.4f} | '
               f'Sup: {train_sup:.4f} | '
-              f'CE: {train_ce:.4f} | Dice: {train_dice:.4f} | '
-              f'L_imp: {train_imp:.4f} | L_load: {train_load:.4f}')
+              f'CE: {train_ce:.4f} | Dice: {train_dice:.4f}')
         print(f'  Val Loss: {val_total:.4f} | Val Sup: {val_sup:.4f} | '
               f'Best Val Loss: {best_val_total:.4f}')
         print(f'  Lr: {base_lr:.6f}')

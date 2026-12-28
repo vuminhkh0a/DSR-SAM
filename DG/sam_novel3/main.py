@@ -60,9 +60,10 @@ def run_single_source(combo, source, targets, cfg, runner):
     print(f'Backbone: vit_b + LoRA (rank {cfg["rank"]})')
     print(f'Fusion: {RUN_TAG} | filter={cfg["moe_filter_type"]}/'
           f'{cfg["moe_filter_mode"]}')
-    print(f'MoE: N_band={cfg["moe_num_bands"]} '
-          f'N_expert={cfg["moe_num_experts"]} K={cfg["moe_top_k"]} '
-          f'imp_w={cfg["moe_imp_weight"]} load_w={cfg["moe_load_weight"]} '
+    print(f'MoE: Expert-Choice | N_band={cfg["moe_num_bands"]} '
+          f'E={cfg["moe_num_experts"]} '
+          f'c={cfg["moe_capacity_factor"]} '
+          f'expert_mult={cfg["moe_expert_mult"]} '
           f'mix_amplitude={cfg["moe_mix_amplitude"]}')
     print(f'Two-way attention: {cfg["use_two_way_fusion"]}')
     print(f'Source: {source}')
@@ -85,19 +86,16 @@ def run_single_source(combo, source, targets, cfg, runner):
             use_two_way_fusion=cfg['use_two_way_fusion'],
             moe_num_bands=cfg['moe_num_bands'],
             moe_num_experts=cfg['moe_num_experts'],
-            moe_top_k=cfg['moe_top_k'],
+            moe_capacity_factor=cfg['moe_capacity_factor'],
             moe_filter_type=cfg['moe_filter_type'],
             moe_filter_mode=cfg['moe_filter_mode'],
             moe_patch_size=cfg['moe_patch_size'],
             moe_patch_out_channels=cfg['moe_patch_out_channels'],
             moe_patch_shared=cfg['moe_patch_shared'],
             moe_pos_embed_shared=cfg['moe_pos_embed_shared'],
-            moe_expert_hidden=cfg['moe_expert_hidden'],
-            moe_noise_train_only=cfg['moe_noise_train_only'],
+            moe_expert_mult=cfg['moe_expert_mult'],
             moe_mix_amplitude=cfg['moe_mix_amplitude'],
             moe_multi_partner_image=cfg['moe_multi_partner_image'],
-            moe_imp_weight=cfg['moe_imp_weight'],
-            moe_load_weight=cfg['moe_load_weight'],
             unfreeze_prompt_encoder=cfg.get('unfreeze_prompt_encoder', True),
         ).to(device)
 
@@ -174,17 +172,14 @@ CONFIG = {
     'fa_rank': 4,
     'moe_num_bands': 24,
     'moe_num_experts': 4,
-    'moe_top_k': 3,
+    'moe_capacity_factor': 2,
     'moe_filter_type': 'gaussian',
     'moe_filter_mode': 'select',
     'moe_patch_size': 16,
     'moe_patch_out_channels': 768,
     'moe_patch_shared': False,
     'moe_pos_embed_shared': False,
-    'moe_expert_hidden': 1024,
-    'moe_noise_train_only': True,
-    'moe_imp_weight': 0.1,
-    'moe_load_weight': 0.1,
+    'moe_expert_mult': 4,
     # Train-only band-wise amplitude mixup (phase kept).
     'moe_mix_amplitude': True,
     # True : one random training image per band (band i <-> donor band i).

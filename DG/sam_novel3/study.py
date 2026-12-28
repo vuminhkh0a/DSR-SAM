@@ -3,11 +3,10 @@
 One source -> train on source train split -> validate on source val split
 -> test on the source test split first, then the two other domains.
 
-One log + one results JSON are written per seed.  One weight file per seed is
-kept and overwritten after every case/source.
+One log + one results JSON are written per seed.  One shared weight file per
+seed is kept and overwritten after every case/source.
 """
 import contextlib
-import glob
 import os
 import sys
 
@@ -51,17 +50,14 @@ def get_base_config(seed, weight_dir):
         'use_two_way_fusion': True,
         'moe_num_bands': 24,
         'moe_num_experts': 4,
-        'moe_top_k': 3,
+        'moe_capacity_factor': 2,
         'moe_filter_type': 'gaussian',
         'moe_filter_mode': 'select',
         'moe_patch_size': 16,
         'moe_patch_out_channels': 768,
         'moe_patch_shared': False,
         'moe_pos_embed_shared': False,
-        'moe_expert_hidden': 1024,
-        'moe_noise_train_only': True,
-        'moe_imp_weight': 0.1,
-        'moe_load_weight': 0.1,
+        'moe_expert_mult': 4,
         # Train-only band-wise amplitude mixup (phase kept).  Individual cases
         # may override it.
         'moe_mix_amplitude': True,
@@ -97,19 +93,6 @@ def _tee_stdout(path):
             yield
         finally:
             sys.stdout = old_stdout
-
-
-def _remove_previous_weights(weight_dir, prefix, keep=None):
-    """Delete older checkpoints for one case/seed prefix, sparing one file."""
-    keep_abs = os.path.abspath(keep) if keep else None
-    pattern = os.path.join(weight_dir, f'{prefix}_*.pth')
-    for path in glob.glob(pattern):
-        if keep_abs is not None and os.path.abspath(path) == keep_abs:
-            continue
-        try:
-            os.remove(path)
-        except OSError:
-            pass
 
 
 def _remove_file(path):
@@ -159,9 +142,9 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
     tag = cfg['tag']
     set_seed(seed)
     cfg['model_dir'] = base_cfg['model_dir']
-    # One checkpoint per case/seed (3 seeds per config), overwritten across all
-    # source domains on each seed file to save memory.
-    cfg['prefix'] = f'sam_novel3_{tag}_seed{seed}'
+    # One shared checkpoint per seed, overwritten across every case and
+    # source domain to save memory.
+    cfg['prefix'] = f'sam_novel3_seed{seed}'
     best_path = os.path.join(cfg['model_dir'], f'{cfg["prefix"]}_best.pth')
 
     print(f'\n{"=" * 70}')
@@ -171,10 +154,11 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
           f'fusion={cfg["fusion_mode"]}')
     print(f'  filter={cfg["moe_filter_type"]}/{cfg["moe_filter_mode"]} '
           f'bands={cfg["moe_num_bands"]} experts={cfg["moe_num_experts"]} '
-          f'k={cfg["moe_top_k"]} '
+          f'c={cfg["moe_capacity_factor"]} '
+          f'expert_mult={cfg["moe_expert_mult"]} '
           f'mix_amplitude={cfg.get("moe_mix_amplitude", True)}')
     print(f'  Source: {source} | Targets: {", ".join(targets)}')
-    print(f'  Weight file (per seed, overwritten): {best_path}')
+    print(f'  Weight file (per seed, overwritten across cases/sources): {best_path}')
     print(f'{"=" * 70}')
     sys.stdout.flush()
 
@@ -192,19 +176,16 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
             use_two_way_fusion=cfg['use_two_way_fusion'],
             moe_num_bands=cfg['moe_num_bands'],
             moe_num_experts=cfg['moe_num_experts'],
-            moe_top_k=cfg['moe_top_k'],
+            moe_capacity_factor=cfg['moe_capacity_factor'],
             moe_filter_type=cfg['moe_filter_type'],
             moe_filter_mode=cfg['moe_filter_mode'],
             moe_patch_size=cfg['moe_patch_size'],
             moe_patch_out_channels=cfg['moe_patch_out_channels'],
             moe_patch_shared=cfg['moe_patch_shared'],
             moe_pos_embed_shared=cfg['moe_pos_embed_shared'],
-            moe_expert_hidden=cfg['moe_expert_hidden'],
-            moe_noise_train_only=cfg['moe_noise_train_only'],
+            moe_expert_mult=cfg['moe_expert_mult'],
             moe_mix_amplitude=cfg['moe_mix_amplitude'],
             moe_multi_partner_image=cfg['moe_multi_partner_image'],
-            moe_imp_weight=cfg['moe_imp_weight'],
-            moe_load_weight=cfg['moe_load_weight'],
             unfreeze_prompt_encoder=cfg.get('unfreeze_prompt_encoder', True),
         ).to(device)
 
@@ -245,8 +226,6 @@ def run_one_case(case_idx, n_cases, combo, source, targets, case, base_cfg,
                   f'Rec: {metrics[3]:.2f} | HD95: {metrics[4]:.2f}')
             sys.stdout.flush()
 
-        # This case is trained and tested; only now drop the older weight.
-        _remove_previous_weights(cfg['model_dir'], cfg['prefix'], keep=best_path)
 
 
 def run_study(study, cases, seed, results_file, weight_dir):
@@ -278,7 +257,7 @@ def run_study(study, cases, seed, results_file, weight_dir):
     print(f'# epochs    : {cfg["n_epochs"]}')
     print(f'# patience  : {cfg["patience"]}')
     print(f'# results   : {results_file}')
-    print(f'# weight dir: {weight_dir} (one file per case/seed, overwritten)')
+    print(f'# weight dir: {weight_dir} (one file per seed, overwritten across cases/sources)')
     print(f'{"#" * 70}')
     sys.stdout.flush()
 

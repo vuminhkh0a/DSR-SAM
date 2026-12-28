@@ -5,16 +5,16 @@ Study ``hyper`` (stage 1)
 Includes the SAM+LoRA baseline (all novel modules off) and the modules-on grid
 (all novel modules enabled: MBPF-MoE + FA + two-way attention) sweeping:
 
-    N_band         : 4, 8, 16
+    N_band         : 8, 16, 24
     N_expert       : 4, 8, 16
-    top_k          : 1, 2, 3
+    capacity c     : 1, 2, 3  (expert capacity k = T*c/E, T = 8*N_band)
     filter_mode    : select (fixed)
     filter_type    : gaussian (fixed)
     moe_mix_amplitude      : True (train-only, phase kept)
     moe_multi_partner_image : False (one donor per sample, hyper_1p mode)
 
 That is 1 baseline + 3 x 3 x 3 = 28 cases.  Tags are
-``hyper_sam_lora`` and ``hyper_nb{N_band}_ne{N_expert}_k{top_k}``.
+``hyper_sam_lora`` and ``hyper_nb{N_band}_ne{N_expert}_c{capacity_factor}``.
 
 Study ``ablation`` (stage 2)
 ----------------------------
@@ -34,9 +34,9 @@ import json
 import os
 
 
-N_BAND_COUNTS = (4, 8, 16)
+N_BAND_COUNTS = (8, 16, 24)
 N_EXPERT_COUNTS = (4, 8, 16)
-TOP_KS = (1, 2, 3)
+CAPACITY_FACTORS = (1, 2, 3)
 FILTER_MODE = 'select'
 FILTER_TYPE = 'gaussian'
 HYPER_BASELINE_TAG = 'hyper_sam_lora'
@@ -46,17 +46,14 @@ HYPER_BASELINE_TAG = 'hyper_sam_lora'
 REFERENCE_BEST = {
     'moe_num_bands': 24,
     'moe_num_experts': 4,
-    'moe_top_k': 3,
+    'moe_capacity_factor': 2,
     'moe_filter_type': 'gaussian',
     'moe_filter_mode': 'select',
     'moe_patch_size': 16,
     'moe_patch_out_channels': 768,
     'moe_patch_shared': False,
     'moe_pos_embed_shared': False,
-    'moe_expert_hidden': 1024,
-    'moe_noise_train_only': True,
-    'moe_imp_weight': 0.1,
-    'moe_load_weight': 0.1,
+    'moe_expert_mult': 4,
     'moe_mix_amplitude': True,
     'moe_multi_partner_image': False,
     'use_two_way_fusion': True,
@@ -64,18 +61,17 @@ REFERENCE_BEST = {
 
 # Keys copied from the best hyper case into the modules-on ablation cases.
 _ABLATION_INHERIT_KEYS = (
-    'moe_num_bands', 'moe_num_experts', 'moe_top_k',
+    'moe_num_bands', 'moe_num_experts', 'moe_capacity_factor',
     'moe_filter_type', 'moe_filter_mode',
     'moe_patch_size', 'moe_patch_out_channels',
     'moe_patch_shared', 'moe_pos_embed_shared',
-    'moe_expert_hidden', 'moe_noise_train_only',
-    'moe_imp_weight', 'moe_load_weight',
+    'moe_expert_mult',
     'moe_mix_amplitude', 'moe_multi_partner_image',
 )
 
 
-def hyper_tag(num_bands, num_experts, top_k):
-    return f'hyper_nb{num_bands}_ne{num_experts}_k{top_k}'
+def hyper_tag(num_bands, num_experts, capacity_factor):
+    return f'hyper_nb{num_bands}_ne{num_experts}_c{capacity_factor}'
 
 
 def build_hyper_cases(include_baseline=True):
@@ -94,9 +90,9 @@ def build_hyper_cases(include_baseline=True):
         })
     for num_bands in N_BAND_COUNTS:
         for num_experts in N_EXPERT_COUNTS:
-            for top_k in TOP_KS:
+            for capacity_factor in CAPACITY_FACTORS:
                 cases.append({
-                    'tag': hyper_tag(num_bands, num_experts, top_k),
+                    'tag': hyper_tag(num_bands, num_experts, capacity_factor),
                     'use_fft_branch': True,
                     'use_fa': True,
                     'use_moe': True,
@@ -104,7 +100,7 @@ def build_hyper_cases(include_baseline=True):
                     'fusion_mode': 'all',
                     'moe_num_bands': num_bands,
                     'moe_num_experts': num_experts,
-                    'moe_top_k': top_k,
+                    'moe_capacity_factor': capacity_factor,
                     'moe_filter_type': FILTER_TYPE,
                     'moe_filter_mode': FILTER_MODE,
                     'moe_mix_amplitude': True,
@@ -138,7 +134,8 @@ def load_hyper_best_config(best_path):
     cfg = payload.get('config') if isinstance(payload, dict) else None
     if not isinstance(cfg, dict):
         raise SystemExit(f'{best_path} has no "config" object')
-    missing = [k for k in ('moe_num_bands', 'moe_num_experts', 'moe_top_k')
+    missing = [k for k in ('moe_num_bands', 'moe_num_experts',
+                           'moe_capacity_factor')
                if k not in cfg]
     if missing:
         raise SystemExit(

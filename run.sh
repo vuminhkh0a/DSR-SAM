@@ -4,7 +4,8 @@
 #
 # Stages (default, sequential):
 #   stage 1 hyper    : baseline hyper_sam_lora + 3 x 3 x 3 grid over
-#                      N_band (4,8,16), N_expert (4,8,16), k (1,2,3),
+#                      N_band (8,16,24), N_expert (4,8,16),
+#                      capacity factor c (1,2,3) (Expert-Choice MoE),
 #                      all novel modules on, mix_amplitude=True,
 #                      multi_partner_image=False; writes
 #                      results_sam_novel3_hyper_seed<seed>.json and
@@ -23,8 +24,8 @@
 #   logs_results/results_sam_novel3_<study>_seed<seed>.json
 #   logs_results/log_sam_novel3_<study>_seed<seed>.txt
 #   logs_results/sam_novel3_<study>_best.json
-#   weights/sam_novel3/sam_novel3_<tag>_seed<seed>_best.pth
-#   (one checkpoint per case/seed, overwritten across source domains)
+#   weights/sam_novel3/sam_novel3_seed<seed>_best.pth
+#   (one shared checkpoint per seed, overwritten across all cases/sources)
 #
 # Override SEEDS/DEVICES/COMBOS/EPOCHS/PATIENCE as needed.  Set
 # SAM_NOVEL3_STAGES="hyper" (or "ablation") to run only one stage;
@@ -140,7 +141,7 @@ echo "prompt  : multi-box GT"
 for study in $STAGES; do
     echo "  stage $study -> results: $OUT_DIR/results_sam_novel3_${study}_seed<seed>.json | log: $OUT_DIR/log_sam_novel3_${study}_seed<seed>.txt"
 done
-echo "weights : $WEIGHT_DIR (per case/seed, overwritten across sources)"
+echo "weights : $WEIGHT_DIR (one per seed, overwritten across all cases/sources)"
 
 # One detached supervisor: stage 1 hyper then stage 2 ablation, one process
 # per seed on its paired GPU per stage.  After each stage, select the best
